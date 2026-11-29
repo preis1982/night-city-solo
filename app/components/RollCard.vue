@@ -170,7 +170,7 @@ function tableRoll(first: string | undefined, name: string) {
 
   <div v-else-if="e.type === 'TurnStarted'" class="turnline">— round {{ e.round }} · {{ e.name }} —</div>
 
-  <template v-else-if="e.type === 'SceneDigested'" />
+  <template v-else-if="e.type === 'SceneDigested' || e.type === 'ThreadPlanned'" />
 
   <!-- everything else: one line -->
   <div v-else class="event" :class="e.type">

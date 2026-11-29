@@ -314,7 +314,7 @@ Use at most ${MAX_ROLLS} rolls, and often zero. Kinds:
 - "plan_b": the player tries their OWN approach to a thread's current step (not one of the listed ways). Give the step id, the skill that fits and a difficulty. Allowed once per step: if it fails and no ways are left, the thread may hit a dead end.
 - "rest": downtime — sleep it off, lie low, visit a ripperdoc, spend days recovering. "days" = how long; "repair_armor" true if they get armor fixed or replaced. If the story already mentions guards/gangers who are NOT listed under PRESENT NPCS and they now matter, spawn them with the closest template.
 
-If the player works on a thread's current step, prefer "thread_path" or "plan_b" over a plain "check".
+The player cannot see the THREAD STEPS. Whenever what they do moves a thread's current step forward, choose "thread_path" if it fits one of the listed ways (even loosely: same idea, different words), otherwise "plan_b" (their own approach). Use a plain "check" only when no thread step is involved.
 Do not roll for trivial actions, pure talk with no stakes, or things already decided by earlier rolls. Never roll for NPC dialogue alone.
 If the player ASKS about the world ("is anyone there?", "is it locked?"), that is an "oracle" roll, unless a skill like Perception is clearly the point.
 If the player sneaks, climbs, hacks, picks, persuades, lies, shoots, dodges or fights, that is a "check".
@@ -349,7 +349,7 @@ ${c.npcs.map(n => `- ${n.id}: ${n.name} (${n.tier})`).join('\n')}`
 
 function gmChoicesSteps(state: GameState) {
   const { stepLines } = threadOptions(state)
-  return stepLines ? `THREAD STEPS (ways through each thread's current step):\n${stepLines}` : ''
+  return stepLines ? `THREAD STEPS (HIDDEN FROM THE PLAYER: they don't know these ways exist; it's your job to notice when what they do fits one):\n${stepLines}` : ''
 }
 
 function plannerSections(state: GameState, recentLog: ReturnType<typeof getLog>, playerText: string, memory?: { story: string, previously: string }): Section[] {

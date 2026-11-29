@@ -10,6 +10,12 @@ const open = computed(() => props.state.threads.filter(t => t.status === 'open' 
   .sort((a, b) => (a.kind === 'main' ? -1 : b.kind === 'main' ? 1 : 0)))
 const closed = computed(() => props.state.threads.filter(t => t.status !== 'open').slice(-8).reverse())
 const planB = reactive<Record<string, string>>({})
+/** Spoilers: the ways through and the steps ahead. Off by default; the GM judges what you do. */
+const gmView = ref(false)
+onMounted(() => { gmView.value = localStorage.getItem('threads:gmview') === '1' })
+watch(gmView, v => localStorage.setItem('threads:gmview', v ? '1' : '0'))
+const shownSteps = (t: Thread) => (gmView.value ? t.steps ?? [] : (t.steps ?? []).filter(st => st.status !== 'open' || st === currentStep(t)))
+const burned = (t: Thread) => (currentStep(t)?.paths ?? []).filter(p => p.status === 'failed')
 const newThread = ref('')
 
 const icon: Record<StepPath['kind'], string> = { check: '🎲', pay: '💰', item: '🎒', fight: '⚔', go: '📍' }
@@ -36,22 +42,24 @@ function ownPlan(t: Thread) {
 <template>
   <CollapsiblePanel id="threads" title="Threads">
     <template #summary><span class="dim small sum">{{ open.length }} open</span></template>
+    <template #actions><label class="gmv small" title="show the hidden ways through each step and the steps ahead (spoilers)"><input v-model="gmView" type="checkbox"> GM view</label></template>
     <div v-for="t in open" :key="t.id" class="thread" :class="t.kind">
       <div class="head">
         <span class="small title">{{ t.kind === 'main' ? '★ ' : '' }}{{ t.title }}</span>
         <span v-if="t.pay" class="pay small">{{ t.pay }}eb</span>
         <span v-if="daysLeft(t) !== null" class="due small" :class="{ late: daysLeft(t)! <= 1 }" :title="`due ${t.deadline}`">{{ daysLeft(t)! <= 0 ? 'due today' : `${daysLeft(t)}d left` }}</span>
       </div>
-      <div v-if="t.requirement" class="dim small req">{{ t.requirement }}</div>
+      <div v-if="gmView && t.requirement" class="dim small req">{{ t.requirement }}</div>
       <div v-else-if="t.goal" class="dim small req">{{ t.goal }}</div>
 
       <ol v-if="t.steps?.length" class="steps">
-        <li v-for="st in t.steps" :key="st.id" :class="st.status" class="small">
+        <li v-for="st in shownSteps(t)" :key="st.id" :class="st.status" class="small">
           <span class="mark">{{ st.status === 'done' ? '✓' : st.status === 'failed' ? '✗' : st === currentStep(t) ? '▸' : '·' }}</span>
-          <span :class="{ now: st === currentStep(t) }">{{ st.title }}</span><span v-if="!st.critical" class="dim"> (optional)</span>
+          <span v-if="st === currentStep(t) && !gmView" class="dim">now: </span><span :class="{ now: st === currentStep(t) }">{{ st.title }}</span><span v-if="!st.critical && gmView" class="dim"> (optional)</span>
           <span v-if="st.outcome && st.status !== 'open'" class="dim"> — {{ st.outcome }}</span>
-          <div v-if="st.detail && st === currentStep(t)" class="dim small detail" :title="st.detail">{{ st.detail.length > 220 ? st.detail.slice(0, 220) + '…' : st.detail }}</div>
-          <div v-if="st === currentStep(t)" class="ways">
+          <div v-if="gmView && st.detail && st === currentStep(t)" class="dim small detail" :title="st.detail">{{ st.detail.length > 220 ? st.detail.slice(0, 220) + '…' : st.detail }}</div>
+          <div v-if="st === currentStep(t) && !gmView && burned(t).length" class="burned">tried: <span v-for="p in burned(t)" :key="p.id">✗ {{ p.text }}</span></div>
+          <div v-if="st === currentStep(t) && gmView" class="ways">
             <template v-for="p in st.paths" :key="p.id">
               <button v-if="p.status === 'open'" class="way" :class="[p.kind, { hard: p.hardWay }]" :disabled="busy || !affordable(p) || !hasItem(p) || !!state.combat"
                       :title="pathLabel(p) + (!here(p) ? ' (travels there)' : '') + (!affordable(p) ? ' — not enough eddies' : '') + (!hasItem(p) ? ` — you don't have ${p.item}` : '')"
@@ -68,12 +76,13 @@ function ownPlan(t: Thread) {
           </div>
         </li>
       </ol>
-      <div v-else class="row small">
-        <span class="dim">{{ planning === t.id ? 'the GM is working out the steps…' : 'no steps yet' }}</span>
+      <div v-if="!gmView && t.notes.length" class="dim small latest">latest: {{ t.notes.at(-1) }}</div>
+      <div v-if="!t.steps?.length" class="row small">
+        <span class="dim">{{ planning === t.id ? 'the GM is working out what it will take…' : 'the GM hasn\'t worked this one out yet' }}</span>
         <button class="mini" :disabled="busy || !!planning" @click="emit('plan', t.id)">plan steps</button>
         <button class="mini" :disabled="busy" @click="emit('act', { type: 'thread.update', id: t.id, status: 'resolved', progressDelta: 0 })">resolve</button>
       </div>
-      <details v-if="t.steps?.length" class="tools">
+      <details v-if="t.steps?.length && gmView" class="tools">
         <summary class="dim small">…</summary>
         <div class="row">
           <button class="mini" :disabled="busy || !currentStep(t)" title="the story already took care of this step" @click="emit('act', { type: 'thread.stepDone', id: t.id, note: 'handled in the story' })">mark step done</button>
@@ -121,6 +130,9 @@ function ownPlan(t: Thread) {
 .way.gone { color: var(--faint); text-decoration: line-through; border: 0; padding-left: 6px; }
 .planb input { flex: 1; padding: 2px 6px; min-width: 0; }
 .mini { padding: 1px 8px; font-size: 12px; }
+.gmv { color: var(--dim); display: flex; align-items: center; gap: 3px; cursor: pointer; text-transform: none; }
+.burned { margin-left: 12px; color: var(--faint); font-size: 11px; display: flex; flex-wrap: wrap; gap: 2px 8px; }
+.latest { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .tools summary, .closed summary, .adder summary { cursor: pointer; }
 .closed .failed { color: var(--danger); } .closed .resolved { color: var(--success); }
 </style>

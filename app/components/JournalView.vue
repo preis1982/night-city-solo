@@ -59,7 +59,7 @@ function exportMarkdown() {
     for (const t of log) {
       for (const e of t.events) {
         if (e.type === 'PlayerActed') out.push(`**▶ ${e.text}**`, '')
-        else if (e.type !== 'TurnStarted' && e.type !== 'DeckShuffled') out.push(`- _${describeEvent(e, j.value!.state)}_`)
+        else if (e.type !== 'TurnStarted' && e.type !== 'DeckShuffled' && e.type !== 'ThreadPlanned') out.push(`- _${describeEvent(e, j.value!.state)}_`)
       }
       for (const n of t.narration) out.push('', n, '')
     }
