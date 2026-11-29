@@ -86,3 +86,38 @@ describe('character creation and lifepath', () => {
     expect(() => run(s, { type: 'lifepath.roll' })).toThrow()
   })
 })
+
+describe('heat', () => {
+  it('putting people down in public raises police heat; lying low cools it', () => {
+    let s = createInitialState('h', 2)
+    s = run(s, { type: 'npc.spawn', template: 'street-punk', count: 2 }, { type: 'combat.start' }).state
+    for (let i = 0; i < 60 && s.combat; i++) { try { s = run(s, s.pc.hp < 1 ? { type: 'combat.advance' } : { type: 'combat.attack' }).state } catch { s = run(s, { type: 'combat.advance' }).state } }
+    const h = s.heat?.cops ?? 0
+    expect(h).toBeGreaterThan(0)
+    s = run(s, { type: 'rest', days: 6 }).state
+    expect(s.heat?.cops ?? 0).toBeLessThan(h)
+  })
+  it('very high heat opens a Wanted thread; clearing it drops the heat', () => {
+    let s = createInitialState('h', 3)
+    s.heat = { cops: 7 }
+    s.pc.eddies = 5000
+    s = run(s, { type: 'npc.spawn', template: 'street-punk', count: 1 }).state
+    s.npcs[0]!.hp = 1
+    s = run(s, { type: 'combat.start' }).state
+    for (let i = 0; i < 30 && s.combat; i++) { try { s = run(s, s.pc.hp < 1 ? { type: 'combat.advance' } : { type: 'combat.attack' }).state } catch { s = run(s, { type: 'combat.advance' }).state } }
+    const w = s.threads.find(t => t.wanted)
+    expect(w).toBeDefined()
+    s = run(s, { type: 'thread.attempt', id: w!.id, pathId: 'p2' }).state
+    expect(s.heat!.cops).toBe(2)
+  })
+  it('high heat sends trouble when a scene opens', () => {
+    let trouble = 0
+    for (let seed = 1; seed < 30; seed++) {
+      let s = createInitialState('h', seed)
+      s.heat = { cops: 9 }
+      const r = run(s, { type: 'scene.open', title: 'x' })
+      if (r.events.some(e => e.type === 'HeatTrouble')) { trouble++; expect(r.state.npcs.length).toBeGreaterThan(0) }
+    }
+    expect(trouble).toBeGreaterThan(10)
+  })
+})

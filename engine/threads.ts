@@ -8,6 +8,7 @@
 import { z } from 'zod'
 import { addDays } from './healing'
 import { recoverGear } from './takenout'
+import { addHeat, COPS, heatOf } from './heat'
 import { skillForText, statForSkill } from './skills'
 import type { ContentRegistry } from './content/registry'
 import { DIFFICULTY_DV, type Difficulty, type GameEvent, type GameState, type StepPath, type Thread, type ThreadStep } from './types'
@@ -213,6 +214,7 @@ function stepDone(ctx: ThreadCtx, deps: ThreadDeps, t: Thread, st: ThreadStep, p
   t.progress = (t.steps ?? []).filter(x => x.status === 'done').length
   ctx.events.push({ type: 'ThreadStepDone', id: t.id, title: t.title, step: st.title, how: st.outcome ?? '', left: (t.steps ?? []).filter(x => x.status === 'open').length })
   if (st.effect === 'recover-gear') ctx.events.push({ type: 'GearRecovered', items: recoverGear(ctx.s) })
+  if (st.effect === 'clear-heat') addHeat(ctx.s, ctx.events, COPS, 2 - heatOf(ctx.s, COPS), 'the police lose interest')
   if (t.kind === 'main') deps.awardIp(5, `main plot advanced: ${st.title}`)
   if (!currentStep(t)) completeThread(ctx, deps, t)
 }

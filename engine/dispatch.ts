@@ -14,6 +14,7 @@ import { HealError, patchUp, pcCheck, rest, stabilize, treatInjury, type HealCtx
 import { createWorld, enterLocation, findLocation, WorldInputSchema } from './world'
 import { buildCharacter, CharacterInputSchema } from './chargen'
 import { netAct, NetError, startNetrun } from './netrun'
+import { heatFromEvents, heatTrouble } from './heat'
 import { acceptGig, changeRep, GigError, postBoard, settleGig } from './gigs'
 import { applyPlan, arrivedAt, attemptPath, checkDeadlines, improvise, markStepDone, resolvePendingFights, ThreadError, ThreadPlanSchema, type ThreadDeps } from './threads'
 import { buildMap, distance, MapInputSchema, stepTo, stepToward, type SceneMap } from './grid'
@@ -219,6 +220,12 @@ export function dispatch(prev: GameState, action: Action, content: ContentRegist
     resolvePendingFights(ctx, threadDeps(ctx))
     checkDeadlines(ctx, threadDeps(ctx))
     if (s.gigOffers?.length) s.gigOffers = s.gigOffers.filter(o => o.expires >= s.date)
+    heatFromEvents(ctx.s, ctx.events, (t) => {
+      const id = newId(ctx, 't')
+      ctx.s.threads.push({ ...t, id, status: 'open', progress: 0, notes: [] })
+      ctx.events.push({ type: 'ThreadAdded', id, title: t.title })
+      return id
+    })
     // hired crew leave when the contract runs out (not mid-fight); the dead are gone
     for (const c of [...(s.crew ?? [])]) {
       const n = s.npcs.find(x => x.id === c.npcId)
@@ -646,6 +653,9 @@ const handlers: Handlers = {
     })
     if (a.locationId && findLocation(ctx.s, a.locationId)) enterLocation(ctx, a.locationId)
     if (ctx.s.scene?.locationId && findLocation(ctx.s, ctx.s.scene.locationId)?.mapLayout) mapForArrival(ctx, ctx.s.scene.locationId)
+    // the heat catches up: hostiles show up (the GM decides how it plays out)
+    const trouble = heatTrouble(ctx.s, ctx.rng, ctx.events)
+    if (trouble) spawnNpcs(ctx, trouble.template, trouble.count, `heat: ${trouble.who}`)
   },
 
   'scene.close': (ctx, a) => {

@@ -43,7 +43,7 @@ export interface ThreadStep {
   /** failing every path of a critical step is a dead end for a side thread */
   critical: boolean
   /** something the engine does when the step is done */
-  effect?: 'recover-gear'
+  effect?: 'recover-gear' | 'clear-heat'
   paths: StepPath[]
   outcome?: string
 }
@@ -85,6 +85,8 @@ export interface Thread {
   deadline?: string
   /** the step planner gave up on it (it stays a narrative thread) */
   planFailed?: boolean
+  /** the 'Wanted' thread opened by high police heat */
+  wanted?: boolean
   /** a fixer's job (from the gig board) */
   gig?: { client: string, risk: number, templateId: string }
   /** a fight started by one of its paths, resolved when the fight ends */
@@ -324,6 +326,8 @@ export interface GameState {
   locations: Location[]
   /** where the player character currently is */
   locationId?: string
+  /** heat 0-10: 'cops' and faction ids */
+  heat?: Record<string, number>
   /** people working with the character: hired by the day, or friends who joined */
   crew?: { npcId: string, until?: string, feePerDay?: number }[]
   /** jobs on offer from the fixers, and the date they were posted */
@@ -377,6 +381,8 @@ export type GameEvent =
   | { type: 'NpcFled', id: string, name: string }
   | { type: 'DeathSave', roll: number, target: number, survived: boolean }
   | { type: 'CombatEnded', outcome: 'victory' | 'fled' | 'defeat' | 'ended' }
+  | { type: 'HeatChanged', who: string, name: string, from: number, to: number, reason: string }
+  | { type: 'HeatTrouble', who: string, name: string, text: string }
   | { type: 'CrewJoined', id: string, name: string, until?: string, fee?: number }
   | { type: 'CrewLeft', id: string, name: string, reason: string }
   | { type: 'Reloaded', weapon: string, ammo: string, ap: boolean }

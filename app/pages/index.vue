@@ -57,6 +57,9 @@ const mode = computed(() => {
   if (here.value?.safe) return { id: 'safehouse', label: '⌂ SAFEHOUSE', detail: here.value.name }
   return { id: 'explore', label: '', detail: here.value?.name ?? '' }
 })
+const heatList = computed(() => Object.entries(state.value?.heat ?? {}).filter(([, v]) => v > 0)
+  .map(([who, value]) => ({ who, value, name: who === 'cops' ? 'police' : state.value?.factions.find(f => f.id === who)?.name ?? who }))
+  .sort((a, b) => b.value - a.value).slice(0, 3))
 const shop = computed(() => (state.value ? shopAccess(state.value) : { general: false, ripperdoc: false }))
 async function setVendor(v: 'general' | 'gunshop' | 'blackmarket' | 'ripperdoc' | 'both' | null) {
   if (!here.value) return
@@ -394,6 +397,9 @@ onMounted(async () => {
         <button :class="{ on: view === 'journal' }" @click="view = 'journal'">Journal</button>
       </div>
       <div v-if="mode.label" class="modebadge" :title="mode.detail">{{ mode.label }} <span>{{ mode.detail }}</span></div>
+      <div v-if="heatList.length" class="heat" :title="'Heat: who is looking for you. Lie low (rest) to cool it; a safehouse cools it faster.'">
+        <span v-for="h in heatList" :key="h.who" :class="{ hot: h.value >= 7 }">🔥 {{ h.name }} {{ h.value }}</span>
+      </div>
       <AppNav />
       <div class="status" :class="health?.ollama.ok ? 'ok' : 'bad'" :title="health?.ollama.error ?? health?.ollama.url">
         ● {{ health?.ollama.model ?? 'ollama' }}
@@ -688,6 +694,8 @@ onMounted(async () => {
 .safetag { color: var(--green); }
 .vendorsel { padding: 1px 4px; font-size: 12px; }
 .allytag { color: var(--success); }
+.heat { display: flex; gap: 8px; font-size: 12px; color: var(--warn); white-space: nowrap; }
+.heat .hot { color: var(--danger); font-weight: 700; }
 .recruit { margin-left: 6px; padding: 0 6px; font-size: 11px; }
 .sumtext { margin-left: 4px; text-transform: none; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
 .sline { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
