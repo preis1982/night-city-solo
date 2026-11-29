@@ -126,3 +126,40 @@ describe('where you can shop', () => {
     expect(() => run(createInitialState('e', 1), { type: 'item.buy', itemId: 'stim', qty: 1 })).not.toThrow()
   })
 })
+
+describe('vendors, drugs and chrome upgrades', () => {
+  const at = (vendor: 'general' | 'gunshop' | 'blackmarket' | 'ripperdoc') => {
+    let { state } = run(createInitialState('v', 1), { type: 'location.add', name: 'Shop', enter: true })
+    ;({ state } = run(state, { type: 'location.vendor', id: state.locations[0]!.id, vendor }))
+    state.pc.eddies = 50_000
+    return state
+  }
+  it('each vendor type stocks its own things', () => {
+    expect(() => run(at('general'), { type: 'item.buy', itemId: 'assault-rifle', qty: 1 })).toThrow()
+    expect(run(at('gunshop'), { type: 'item.buy', itemId: 'assault-rifle', qty: 1 }).state.pc.weapons.some(w => w.name === 'Assault Rifle')).toBe(true)
+    expect(() => run(at('gunshop'), { type: 'item.buy', itemId: 'smart-pistol', qty: 1 })).toThrow(/black market/)
+    const bm = run(at('blackmarket'), { type: 'item.buy', itemId: 'smart-pistol', qty: 1 }).state
+    expect(bm.pc.eddies).toBe(50_000 - 2000) // 1600 × 1.25
+    expect(() => run(at('ripperdoc'), { type: 'item.buy', itemId: 'drug-rush', qty: 1 })).toThrow()
+  })
+  it('a drug helps this scene and crashes the next', () => {
+    let s = run(at('blackmarket'), { type: 'scene.open', title: 'a' }, { type: 'item.buy', itemId: 'drug-focus', qty: 1 }).state
+    const inv = s.pc.inventory!.find(i => i.itemId === 'drug-focus')!
+    s = run(s, { type: 'item.use', invId: inv.id }).state
+    const r = run(s, { type: 'check', skill: 'Perception', dv: 13 })
+    const c = r.events.find(e => e.type === 'CheckRolled') as { bonus?: number }
+    expect(c.bonus).toBeGreaterThanOrEqual(2)
+    s = run(r.state, { type: 'scene.close', chaosDelta: 0 }, { type: 'scene.open', title: 'b' }).state
+    expect(s.pc.buffs!.some(b => b.value < 0)).toBe(true)
+  })
+  it('an upgrade replaces its base implant; removal undoes the effects', () => {
+    let s = run(at('ripperdoc'), { type: 'cyber.install', itemId: 'cw-dermal-mesh' }).state
+    expect(s.pc.armor.body).toBe(14)
+    s = run(s, { type: 'cyber.install', itemId: 'cw-dermal-mesh-2' }).state
+    expect(s.pc.armor.body).toBe(16)
+    expect(s.pc.cyberware!.map(c => c.itemId)).toEqual(['cw-dermal-mesh-2'])
+    s = run(s, { type: 'cyber.remove', id: s.pc.cyberware![0]!.id }).state
+    expect(s.pc.armor.body).toBe(11)
+    expect(() => run(at('ripperdoc'), { type: 'cyber.install', itemId: 'cw-skill-chip-locks' })).toThrow(/Neural Jacks/)
+  })
+})

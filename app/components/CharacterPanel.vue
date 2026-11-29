@@ -93,7 +93,11 @@ const inventory = computed(() => [...(props.pc.inventory ?? [])].sort((a, b) => 
           <span class="dim">{{ role?.description }}</span>
           <span class="row">IP <b>{{ ip }}</b><button class="mini" :disabled="busy || rank >= 10 || ip < rankCost(rank + 1)" :title="`rank ${rank + 1} costs ${rankCost(rank + 1)} IP`" @click="emit('act', { type: 'role.improve' })">rank up ({{ rankCost(rank + 1) }})</button></span>
         </div>
-        <div v-if="pc.cyberware?.length" class="small"><span class="dim">Chrome:</span> {{ pc.cyberware.map(c => c.name).join(', ') }}</div>
+        <div v-if="pc.cyberware?.length" class="small chrome"><span class="dim">Chrome:</span>
+          <span v-for="c in pc.cyberware" :key="c.id" class="implant">{{ c.name }}<button class="x" :disabled="busy" title="have a ripperdoc take it out (costs 20%, they buy it back at 30%)" @click="emit('act', { type: 'cyber.remove', id: c.id })">×</button></span>
+        </div>
+        <div v-if="pc.buffs?.length" class="small"><span class="dim">In your system:</span> {{ pc.buffs.map(b => `${b.name} ${b.value > 0 ? '+' : ''}${b.value}`).join(', ') }}</div>
+        <div v-if="pc.confiscated?.length" class="small warnline">Confiscated: {{ pc.confiscated.map(w => w.name).join(', ') }}</div>
       </div>
 
       <div v-else-if="tab === 'inventory'" class="stack tight">
@@ -218,4 +222,6 @@ const inventory = computed(() => [...(props.pc.inventory ?? [])].sort((a, b) => 
 .hp span { position: relative; padding-left: 6px; line-height: 16px; }
 .skills-edit { max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; }
 details summary { cursor: pointer; margin-bottom: 4px; }
+.implant { margin-right: 6px; } .implant .x { border: 0; background: none; padding: 0 3px; color: var(--faint); font-size: 11px; } .implant .x:hover { color: var(--danger); }
+.warnline { color: var(--warn); }
 </style>

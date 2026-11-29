@@ -69,9 +69,14 @@ export function install(ctx: CyberCtx, itemId: string) {
   const item = ctx.content.item(itemId)
   if (!item || item.kind !== 'cyberware' || !item.cyber) throw new CyberError(`${item?.name ?? itemId} isn't cyberware`)
   if ((s.pc.cyberware ?? []).some(c => c.itemId === itemId)) throw new CyberError(`${item.name} is already installed`)
+  const needs = item.cyber.upgrades ?? item.cyber.requires
+  const base = needs ? (s.pc.cyberware ?? []).find(c => c.itemId === needs) : undefined
+  if (needs && !base) throw new CyberError(`${item.name} needs ${ctx.content.item(needs)?.name ?? needs} installed first`)
   if ((s.pc.eddies ?? 0) < item.price) throw new CyberError(`${item.name} costs ${item.price}eb installed; you have ${s.pc.eddies ?? 0}eb`)
   s.pc.eddies = (s.pc.eddies ?? 0) - item.price
   ctx.events.push({ type: 'MoneyChanged', amount: -item.price, reason: `${item.name} installed`, balance: s.pc.eddies })
+  // an upgrade replaces the old part (its effects go, no refund)
+  if (item.cyber.upgrades && base) stripImplant(ctx, base)
   ;(s.pc.cyberware ??= []).push({ id: ctx.newId('c'), itemId, name: item.name })
   const c = item.cyber
   if (c.stat) s.pc.stats[c.stat.stat] += c.stat.value
@@ -81,7 +86,7 @@ export function install(ctx: CyberCtx, itemId: string) {
     s.pc.armorMax = { head: s.pc.armorMax.head + (c.armorHead ?? 0), body: s.pc.armorMax.body + (c.armorBody ?? 0) }
   }
   if (c.weapon) s.pc.weapons.push({ ...c.weapon })
-  const loss = roll(ctx.rng, c.humanity).total
+  const loss = Math.max(0, roll(ctx.rng, c.humanity).total)
   ctx.events.push({ type: 'CyberInstalled', name: item.name, humanityLoss: loss, effect: item.description })
   setHumanity(ctx, humanity(s) - loss, `${item.name} installed`)
 }
@@ -104,15 +109,21 @@ export function removeImplant(ctx: CyberCtx, id: string) {
   if (!c) throw new CyberError(`No implant ${id}`)
   const item = c.itemId ? ctx.content.item(c.itemId) : undefined
   const refund = item ? Math.round(item.price * 0.3) - Math.round(item.price * 0.2) : 0
-  const cy = item?.cyber
+  stripImplant(ctx, c)
+  s.pc.eddies = (s.pc.eddies ?? 0) + refund
+  ctx.events.push({ type: 'MoneyChanged', amount: refund, reason: `${c.name} removed`, balance: s.pc.eddies })
+  ctx.events.push({ type: 'CyberRemoved', name: c.name, refund })
+}
+
+/** Undo an implant's effects and take it off the list. */
+function stripImplant(ctx: CyberCtx, c: { id: string, itemId?: string, name: string }) {
+  const s = ctx.s
+  const cy = c.itemId ? ctx.content.item(c.itemId)?.cyber : undefined
   if (cy?.stat) s.pc.stats[cy.stat.stat] -= cy.stat.value
   if (cy?.armorBody || cy?.armorHead) {
     s.pc.armor = { head: Math.max(0, s.pc.armor.head - (cy.armorHead ?? 0)), body: Math.max(0, s.pc.armor.body - (cy.armorBody ?? 0)) }
     if (s.pc.armorMax) s.pc.armorMax = { head: Math.max(0, s.pc.armorMax.head - (cy.armorHead ?? 0)), body: Math.max(0, s.pc.armorMax.body - (cy.armorBody ?? 0)) }
   }
   if (cy?.weapon) s.pc.weapons = s.pc.weapons.filter(w => w.name !== cy.weapon!.name)
-  s.pc.cyberware = s.pc.cyberware!.filter(x => x !== c)
-  s.pc.eddies = (s.pc.eddies ?? 0) + refund
-  ctx.events.push({ type: 'MoneyChanged', amount: refund, reason: `${c.name} removed`, balance: s.pc.eddies })
-  ctx.events.push({ type: 'CyberRemoved', name: c.name, refund })
+  s.pc.cyberware = (s.pc.cyberware ?? []).filter(x => x.id !== c.id)
 }

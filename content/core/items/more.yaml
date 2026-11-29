@@ -1,0 +1,54 @@
+# More original items for this app (CC-BY-SA 4.0). Names and prices are house tuning.
+items:
+  # --- weapons ---
+  - { id: hold-out-pistol, name: Hold-out Pistol, kind: weapon, price: 100, availability: everywhere, description: "Fits in a boot. Hits like it.", weapon: { name: Hold-out Pistol, skill: Handgun, damage: 1d6+1, rof: 2, class: handgun, magazine: 6 } }
+  - { id: vh-pistol, name: Very Heavy Pistol, kind: weapon, price: 450, availability: street, description: "One shot per pull, every shot counts.", weapon: { name: Very Heavy Pistol, skill: Handgun, damage: 4d6, rof: 1, class: handgun, magazine: 8 } }
+  - { id: smg-street, name: Street SMG, kind: weapon, price: 400, availability: street, description: "Cheap bullet hose. Autofire capable.", weapon: { name: Street SMG, skill: Handgun, damage: 2d6, rof: 1, class: smg, magazine: 30, notes: "Autofire capable" } }
+  - { id: assault-rifle, name: Assault Rifle, kind: weapon, price: 1100, availability: specialist, description: "Military surplus that never stopped being military. Autofire capable.", weapon: { name: Assault Rifle, skill: Shoulder Arms, damage: 5d6, rof: 1, class: rifle, magazine: 25, notes: "Autofire capable" } }
+  - { id: marksman-rifle, name: Marksman Rifle, kind: weapon, price: 1300, availability: specialist, description: "For problems a long way off.", weapon: { name: Marksman Rifle, skill: Shoulder Arms, damage: 5d6, rof: 1, class: rifle, magazine: 5 } }
+  - { id: sawn-off, name: Sawn-off Shotgun, kind: weapon, price: 350, availability: street, description: "Short, ugly, decisive at arm's length.", weapon: { name: Sawn-off Shotgun, skill: Shoulder Arms, damage: 4d6, rof: 1, class: shotgun, magazine: 2 } }
+  - { id: katana-mono, name: Mono-katana, kind: weapon, price: 900, availability: specialist, description: "A long blade with a molecule-thin edge.", weapon: { name: Mono-katana, skill: Melee Weapon, damage: 3d6, rof: 2, class: melee } }
+  - { id: brass-knuckles, name: Weighted Knuckles, kind: weapon, price: 40, availability: everywhere, description: "Turns a punch into a statement.", weapon: { name: Weighted Knuckles, skill: Brawling, damage: 2d6, rof: 2, class: brawl } }
+  - { id: smart-pistol, name: Smart Pistol, kind: weapon, price: 1600, availability: rare, description: "Guided rounds. +1 to hit (built into its damage curve).", weapon: { name: Smart Pistol, skill: Handgun, damage: 3d6+1, rof: 2, class: handgun, magazine: 10 } }
+
+  # --- armor ---
+  - { id: vest-concealable, name: Concealable Vest, kind: armor, price: 200, availability: everywhere, description: "Under a shirt, nobody knows. Body only.", sp: { head: 0, body: 7 } }
+  - { id: armor-corp, name: Corporate Armor Suit, kind: armor, price: 900, availability: specialist, description: "Tailored, discreet, expensive.", sp: { head: 9, body: 12 } }
+  - { id: armor-heavy, name: Heavy Riot Armor, kind: armor, price: 2000, availability: rare, description: "Walking bunker. Hard to run in, harder to shoot through.", sp: { head: 14, body: 15 } }
+
+  # --- ammo / explosives ---
+  - { id: ammo-smg, name: SMG Ammo (box), kind: ammo, price: 40, availability: street, description: "Lots of small rounds." }
+  - { id: ammo-ap, name: Armor-Piercing Rounds (box), kind: ammo, price: 150, availability: rare, description: "Chews through plating." }
+  - { id: grenade-frag, name: Frag Grenade, kind: explosive, price: 120, availability: specialist, description: "Everyone near it has a very bad day." }
+  - { id: grenade-flash, name: Flashbang, kind: explosive, price: 80, availability: street, description: "Blinds and deafens; no lasting harm." }
+  - { id: grenade-emp, name: EMP Grenade, kind: explosive, price: 200, availability: rare, description: "Drones drop, chrome glitches." }
+
+  # --- medical ---
+  - { id: speedheal, name: Speedheal Gel, kind: consumable, price: 400, availability: specialist, description: "Accelerated tissue regrowth. Heals 4d6.", heal: 4d6 }
+  - { id: antibiotics, name: Antibiotic Shot, kind: consumable, price: 40, availability: everywhere, description: "Keeps the infection out. Heals 1d6.", heal: 1d6 }
+
+  # --- drugs (bonus this scene, crash next scene) ---
+  - { id: drug-focus, name: Focus Tabs, kind: consumable, price: 80, availability: street, description: "Tunnel vision on demand. +2 to Perception, Electronics/Security Tech and Interface this scene; −1 to everything next scene.", drug: { skills: [Perception, Electronics/Security Tech, Interface, Cryptography], value: 2, crash: 1, habit: 1 } }
+  - { id: drug-rush, name: Rush, kind: consumable, price: 120, availability: street, description: "Your heartbeat becomes a drum solo. +2 to Handgun, Shoulder Arms, Evasion and Athletics this scene; −2 to everything next scene.", drug: { skills: [Handgun, Shoulder Arms, Evasion, Athletics, Melee Weapon, Brawling], value: 2, crash: 2, habit: 3 } }
+  - { id: drug-silk, name: Silk, kind: consumable, price: 90, availability: street, description: "Everything you say sounds reasonable. +2 to Persuasion, Acting and Conversation this scene; −1 next scene.", drug: { skills: [Persuasion, Acting, Conversation, Bribery, Trading], value: 2, crash: 1, habit: 2 } }
+  - { id: drug-iron, name: Ironclad, kind: consumable, price: 150, availability: rare, description: "Military combat cocktail. +1 to everything this scene; −2 next scene. Habit-forming.", drug: { skills: ["*"], value: 1, crash: 2, habit: 4 } }
+
+  # --- gear ---
+  - { id: climbing-kit, name: Climbing Kit, kind: gear, price: 120, availability: everywhere, description: "+2 to Athletics when climbing.", bonus: { skill: Athletics, value: 2 } }
+  - { id: forgery-kit, name: Forgery Kit, kind: gear, price: 300, availability: street, description: "+2 to Forgery.", bonus: { skill: Forgery, value: 2 } }
+  - { id: bug-detector, name: Bug Detector, kind: gear, price: 250, availability: specialist, description: "+2 to Perception against surveillance.", bonus: { skill: Perception, value: 2 } }
+  - { id: cyberdeck-basic, name: Street Cyberdeck, kind: gear, price: 600, availability: street, description: "A battered deck with a few programs. Lets you jack in (needs Neural Jacks). +1 to Interface.", bonus: { skill: Interface, value: 1 } }
+  - { id: cyberdeck-pro, name: Pro Cyberdeck, kind: gear, price: 2500, availability: rare, description: "Fast, quiet, loaded. Lets you jack in (needs Neural Jacks). +3 to Interface.", bonus: { skill: Interface, value: 3 } }
+
+  # --- more chrome (upgrades replace the base part) ---
+  - { id: cw-target-link-2, name: Target Link Mk II, kind: cyberware, price: 3000, availability: rare, description: "Upgrade to Target Link. +3 Handgun and Shoulder Arms.", cyber: { humanity: 2d6, upgrades: cw-target-link, skills: [{ skill: Handgun, value: 3 }, { skill: Shoulder Arms, value: 3 }] } }
+  - { id: cw-dermal-mesh-2, name: Dermal Plating, kind: cyberware, price: 3500, availability: rare, description: "Upgrade to Dermal Mesh. +5 body SP. You feel it every time you sit down.", cyber: { humanity: 3d6, upgrades: cw-dermal-mesh, armorBody: 5, drawback: "visible plating: people stare, disguises are harder" } }
+  - { id: cw-arm-blades-2, name: Mono-edge Arm Blades, kind: cyberware, price: 2400, availability: rare, description: "Upgrade to Arm Blades. A 4d6 melee weapon.", cyber: { humanity: 2d6, upgrades: cw-arm-blades, weapon: { name: Mono-edge Arm Blades, skill: Melee Weapon, damage: 4d6, rof: 2, class: melee } } }
+  - { id: cw-pop-gun, name: Pop-up Gun, kind: cyberware, price: 900, availability: street, description: "A light pistol hidden in the forearm. Gets through every scanner.", cyber: { humanity: 1d6+1, weapon: { name: Pop-up Gun, skill: Handgun, damage: 2d6, rof: 2, class: handgun } } }
+  - { id: cw-voice-mod, name: Voice Modulator, kind: cyberware, price: 700, availability: street, description: "Any voice you've heard. +2 Acting.", cyber: { humanity: 1d6, skills: [{ skill: Acting, value: 2 }] } }
+  - { id: cw-adrenal, name: Adrenal Booster, kind: cyberware, price: 1500, availability: specialist, description: "Gland that floods you when it counts. +2 Evasion and Athletics.", cyber: { humanity: 2d6, skills: [{ skill: Evasion, value: 2 }, { skill: Athletics, value: 2 }], drawback: "jittery and short-tempered after a fight" } }
+  - { id: cw-chem-filter, name: Chem Filter, kind: cyberware, price: 800, availability: specialist, description: "Liver-sized filter. +2 Endurance and Resist Torture/Drugs.", cyber: { humanity: 1d6, skills: [{ skill: Endurance, value: 2 }, { skill: Resist Torture/Drugs, value: 2 }] } }
+  - { id: cw-cortex, name: Cortex Booster, kind: cyberware, price: 4000, availability: rare, description: "Coprocessor on the frontal lobe. +1 INT.", cyber: { humanity: 3d6, stat: { stat: INT, value: 1 }, drawback: "migraines; you start thinking of people as variables" } }
+  - { id: cw-muscle-lace, name: Muscle Lace, kind: cyberware, price: 2200, availability: specialist, description: "Synthetic fibre woven into the muscle. +2 Brawling and Melee Weapon.", cyber: { humanity: 2d6, skills: [{ skill: Brawling, value: 2 }, { skill: Melee Weapon, value: 2 }] } }
+  - { id: cw-skill-chip-locks, name: "Skill Chip: Locks", kind: cyberware, price: 300, availability: everywhere, description: "Plug-in reflexes for tumblers and pins. +2 Pick Lock. Needs Neural Jacks.", cyber: { humanity: "1d6-2", requires: cw-neural-jacks, skills: [{ skill: Pick Lock, value: 2 }] } }
+  - { id: cw-skill-chip-drive, name: "Skill Chip: Wheelman", kind: cyberware, price: 300, availability: everywhere, description: "A dead stunt driver's instincts. +2 Driving. Needs Neural Jacks.", cyber: { humanity: "1d6-2", requires: cw-neural-jacks, skills: [{ skill: Driving, value: 2 }] } }
