@@ -111,3 +111,26 @@ export function pathIntent(text: string, state: GameState): Action | null {
   }
   return best?.action ?? null
 }
+
+/**
+ * Tables the player's words clearly call for (each table lists its trigger phrases).
+ * "I go through his pockets" → the pockets table. Longest matching phrase wins; at most one per turn.
+ */
+export function tableIntents(text: string, state: GameState, content: ContentRegistry): Action[] {
+  if (state.combat || state.netrun?.status === 'active') return []
+  const t = ` ${text.toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ')} `
+  let best: { len: number, id: string, phrase: string, when: string } | null = null
+  for (const { item } of content.tables.values()) {
+    for (const phrase of item.use?.triggers ?? []) {
+      const p = ` ${phrase.toLowerCase()} `.replace(/ +/g, ' ')
+      if (t.includes(p.trim().length ? ` ${phrase.toLowerCase()}` : '\u0000') && (!best || phrase.length > best.len)) best = { len: phrase.length, id: item.id, phrase, when: item.use!.when }
+    }
+  }
+  return best ? [{ type: 'table.roll', tableId: best.id, reason: `"${best.phrase}": ${best.when}`, by: 'cue' }] : []
+}
+
+/** Tables the engine rolls on situations, e.g. the first visit to a place ("on: arrive"). */
+export function situationTables(content: ContentRegistry, situation: 'arrive', why: string): Action[] {
+  const t = [...content.tables.values()].map(x => x.item).find(x => x.use?.on.includes(situation))
+  return t ? [{ type: 'table.roll', tableId: t.id, reason: why, by: 'cue' }] : []
+}

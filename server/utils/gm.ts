@@ -300,7 +300,7 @@ Use at most ${MAX_ROLLS} rolls, and often zero. Kinds:
 - "check": the player character attempts something risky or uncertain, where failure is interesting. Pick the skill that matches the ACTION, even if the character is untrained in it (untrained = level 0). Common matches: locks → Pick Lock; threats → Intimidation; lying → Acting; talking someone round → Persuasion; spotting/searching → Perception; reading people → Human Perception; hacking a door panel/cameras → Electronics/Security Tech; climbing/running/jumping → Athletics; hiding/sneaking → Stealth; shooting → Handgun / Shoulder Arms. Then a "difficulty":
   everyday (13), difficult (15), professional (17), heroic (21), incredible (24), legendary (29). Most street tasks are difficult or professional.
 - "oracle": a yes/no question about the world that you are unsure about (is the guard alone? is the door locked?). Phrase it as a question, choose a likelihood that fits the fiction: ${c.likelihoodLabels.join(', ')}.
-- "table": roll a random table when inspiration is needed (an encounter on the street, a random NPC, a gig offer, a complication).
+- "table": roll a table whenever its "use when" fits what the player does (see TABLES below): searching a body, looking around a new place, meeting a stranger, exploring room by room, an open "what/how much" question. Tables give the details; do not make them up. Use the table id.
 - "start_combat": a fight breaks out with hostiles already present (listed under PRESENT NPCS, or spawned in this same answer). Use it together with "spawn" when new enemies jump the player, or alone when present enemies turn violent. If the player opens fire, an "attack" also starts the fight.
 - "spawn": put enemies into the engine when a fight starts or hostiles confront the player.
 - "heal": the character tends their own wounds. "patch" = First Aid on wounds (once per scene), "stabilize" = they are dying (HP below 1), "treat" = fix a critical injury (give its id).
@@ -326,6 +326,9 @@ Examples (player → rolls):
 "I pick the lock" → [{"kind":"check","skill":"Pick Lock","difficulty":"difficult","reason":"picking a standard lock"}]
 "I point my gun at him and tell him to back off" → [{"kind":"check","skill":"Intimidation","difficulty":"difficult","reason":"forcing the guard to back down"}]
 "I order a drink and chat with the bartender" → []
+"I go through the dead ganger's pockets" → [{"kind":"table","table":"street.pockets","reason":"searching the body"}]
+"I look around the club" → [{"kind":"table","table":"street.scene-detail","reason":"what's going on here"}]
+"A stranger sits down next to me" → [{"kind":"table","table":"opse.npc","reason":"who is this stranger"}]
 "I grab a couple of stims from the vendor" → [{"kind":"buy","item":"stim","qty":2,"reason":"stocking up"}]
 "I slap a med kit on the wound" (bag has i3 = Med Kit) → [{"kind":"use_item","item":"i3","reason":"patching up with a med kit"}]
 "I head over to the market to find the doc" (market id l-gray-market) → [{"kind":"travel","to":"l-gray-market","reason":"going to see the doc"}]
@@ -336,8 +339,9 @@ Examples (player → rolls):
 "Gangers jump me in the alley" → [{"kind":"spawn","template":"street-punk","count":3,"reason":"alley ambush"},{"kind":"start_combat","reason":"ambush"}]
 "I kick in the door, gun up" (nobody present yet) → [{"kind":"oracle","question":"Is anyone inside?","likelihood":"likely","reason":"who is behind the door"}]
 
-Available tables (by category):
-${Object.entries(c.tables.reduce<Record<string, string[]>>((acc, t) => ((acc[t.category] ??= []).push(t.id), acc), {})).map(([cat, ids]) => `- ${cat}: ${ids.join(', ')}`).join('\n')}
+TABLES you can roll (id — use when):
+${c.tables.filter(t => t.use).map(t => `- ${t.id} — ${t.use!.when}`).join('\n')}
+${c.tables.filter(t => !t.use).length ? `Other tables: ${c.tables.filter(t => !t.use).map(t => t.id).join(', ')}` : ''}
 
 Enemy templates:
 ${c.npcs.map(n => `- ${n.id}: ${n.name} (${n.tier})`).join('\n')}`

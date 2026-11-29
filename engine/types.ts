@@ -383,7 +383,7 @@ export type GameEvent =
   | { type: 'NpcAdded', id: string, name: string, role?: string }
   | { type: 'NpcNoted', id: string, note: string }
   | { type: 'DiceRolled', expr: string, rolls: number[], total: number, label?: string }
-  | { type: 'TableRolled', tableId: string, tableName: string, text: string, trace: string[], domain?: Domain, spawns: { template: string, count: number }[], reason?: string }
+  | { type: 'TableRolled', tableId: string, tableName: string, text: string, trace: string[], domain?: Domain, spawns: { template: string, count: number }[], reason?: string, by?: 'gm' | 'cue' | 'you' }
   | { type: 'OracleAsked', question: string, oracleId: string, oracleName: string, likelihood: string, likelihoodLabel: string, dice: string, roll: number, result: string, answer: 'yes' | 'no', complication: boolean, modifierRoll?: number, modifier?: string | null }
   | { type: 'NpcSpawned', template: string, ids: string[], names: string[], tier: string, hp: number, reason?: string }
   | { type: 'SettingsChanged', settings: Settings }

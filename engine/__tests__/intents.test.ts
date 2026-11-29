@@ -86,3 +86,17 @@ describe('path intent', () => {
     expect(pathIntent('I order a drink', s)).toBeNull()
   })
 })
+
+import { situationTables, tableIntents } from '../intents'
+describe('table cues', () => {
+  const s = createInitialState('t', 1)
+  it('the player\'s words roll the matching table', () => {
+    expect(tableIntents('I go through his pockets for anything useful', s, content)[0]).toMatchObject({ tableId: 'street.pockets', by: 'cue' })
+    expect(tableIntents('I look around the bar', s, content)[0]).toMatchObject({ tableId: 'street.scene-detail' })
+    expect(tableIntents('How much is the bounty worth?', s, content)[0]).toMatchObject({ tableId: 'opse.how' })
+    expect(tableIntents('I order a drink', s, content)).toEqual([])
+  })
+  it('a first visit rolls the arrival table', () => {
+    expect(situationTables(content, 'arrive', 'first time here')[0]).toMatchObject({ tableId: 'street.scene-detail' })
+  })
+})

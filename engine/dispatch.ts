@@ -74,7 +74,7 @@ export const PcSchema = z.object({
 
 export const ActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('oracle.ask'), question: z.string().max(500).default(''), likelihood: z.string().max(40), oracleId: TableId.optional() }),
-  z.object({ type: z.literal('table.roll'), tableId: TableId, reason: Reason }),
+  z.object({ type: z.literal('table.roll'), tableId: TableId, reason: Reason, by: z.enum(['gm', 'cue', 'you']).optional() }),
   z.object({ type: z.literal('player.act'), text: z.string().min(1).max(2000) }),
   z.object({
     type: z.literal('check'),
@@ -299,12 +299,12 @@ function roller(ctx: Ctx, jokerTriggersEvent: boolean, tableId: string): TableRe
   }, tableId)
 }
 
-function emitTable(ctx: Ctx, tableId: string, jokerTriggersEvent = true, reason?: string): TableResult {
+function emitTable(ctx: Ctx, tableId: string, jokerTriggersEvent = true, reason?: string, by?: 'gm' | 'cue' | 'you'): TableResult {
   // Random events never chain into more random events via jokers.
   const r = roller(ctx, jokerTriggersEvent && tableId !== T.randomEvent, tableId)
   ctx.events.push({
     type: 'TableRolled', tableId: r.tableId, tableName: r.tableName, text: r.text, trace: r.trace,
-    domain: r.domain, spawns: r.spawns.map(({ template, count }) => ({ template, count })), reason,
+    domain: r.domain, spawns: r.spawns.map(({ template, count }) => ({ template, count })), reason, by,
   })
   if (r.eddies) changeMoney(econCtx(ctx), r.eddies, r.tableName)
   for (const it of r.items) gainItem(econCtx(ctx), it, ctx.content.item(it)?.name ?? it, 1, r.tableName)
@@ -578,7 +578,7 @@ const handlers: Handlers = {
 
   'table.roll': (ctx, a) => {
     if (!ctx.content.table(a.tableId)) throw new ActionError(`Unknown table "${a.tableId}"`)
-    emitTable(ctx, a.tableId, true, a.reason)
+    emitTable(ctx, a.tableId, true, a.reason, a.by ?? 'you')
   },
 
   'player.act': (ctx, a) => {

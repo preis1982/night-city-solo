@@ -36,6 +36,7 @@ export function bindingOutcomes(events: GameEvent[], state: GameState): string[]
       if (e.success) return [`${what}: SUCCEEDED${e.crit === 'success' ? ' spectacularly (critical)' : e.margin >= 5 ? ' cleanly' : ''}. It happens.`]
       return [`${what}: FAILED${e.crit === 'failure' ? ' disastrously (critical failure)' : ''}. It does NOT happen as intended; show the setback.`]
     }
+    if (e.type === 'TableRolled') return [`The "${e.tableName}" table says: ${e.text}. This is true; build the scene on this detail${e.spawns.length ? ' (the people it mentions are really there)' : ''}.`]
     if (e.type === 'OracleAsked') return [`"${e.question}" → ${e.result}${e.modifier ? ` ${e.modifier}` : ''}. Treat as fact.`]
     if (e.type === 'NpcSpawned') return [`${e.names.join(', ')} are now in the scene and hostile.`]
     if (e.type === 'AttackRolled') return [`${e.attackerName} → ${e.targetName} (${e.weapon}): ${e.hit ? 'HIT' : 'MISS'}.`]

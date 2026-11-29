@@ -3,6 +3,13 @@ import { describeEvent } from '~~/engine/describe'
 import type { GameEvent, GameState } from '~~/engine/types'
 
 defineProps<{ e: GameEvent, state: GameState | null, turn: number }>()
+
+/** "Street Pockets: d6=4 → …" → "d6=4"; card tables show the card drawn. */
+function tableRoll(first: string | undefined, name: string) {
+  if (!first) return ''
+  const rest = first.startsWith(`${name}: `) ? first.slice(name.length + 2) : first
+  return rest.split(' → ')[0] ?? ''
+}
 </script>
 
 <template>
@@ -53,13 +60,20 @@ defineProps<{ e: GameEvent, state: GameState | null, turn: number }>()
   </div>
 
   <!-- table -->
-  <div v-else-if="e.type === 'TableRolled'" class="card table" :title="e.trace.join('\n')">
+  <div v-else-if="e.type === 'TableRolled'" class="card table">
     <div class="head">
-      <span class="label">{{ e.tableName }}</span>
-      <span v-if="e.reason" class="reason">— {{ e.reason }}</span>
+      <span class="label">🎲 Table</span>
+      <NuxtLink class="tname" :to="{ path: '/compendium', query: { tab: 'tables' }, hash: `#t-${e.tableId}` }" title="open this table in the compendium">{{ e.tableName }}</NuxtLink>
+      <span class="who" :class="e.by ?? 'gm'">{{ e.by === 'cue' ? 'rolled on cue' : e.by === 'you' ? 'you rolled it' : 'the GM rolled it' }}</span>
       <span v-if="e.domain" class="domain">{{ e.domain }}</span>
     </div>
-    <div class="body"><span>{{ e.text }}</span><slot /></div>
+    <div v-if="e.reason" class="why">why: {{ e.reason }}</div>
+    <div class="tbody">
+      <span class="dice">{{ tableRoll(e.trace[0], e.tableName) }}</span>
+      <span class="result">{{ e.text }}</span>
+    </div>
+    <div v-if="e.trace.length > 1" class="sub"><div v-for="(t, i) in e.trace.slice(1)" :key="i">↳ {{ t.trim() }}</div></div>
+    <div class="body"><slot /></div>
   </div>
 
   <!-- spawn -->
@@ -240,4 +254,15 @@ defineProps<{ e: GameEvent, state: GameState | null, turn: number }>()
 .event.JokerDrawn { color: var(--red); }
 .turn { color: var(--dim); display: inline-block; min-width: 2.5em; }
 .dim { color: var(--dim); }
+.card.table .tname { color: var(--info); text-decoration: none; font-weight: 600; }
+.card.table .tname:hover { text-decoration: underline; }
+.card.table .who { font-size: 11px; padding: 0 6px; border-radius: 3px; border: 1px solid var(--line); color: var(--dim); }
+.card.table .who.cue { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, var(--line)); }
+.card.table .who.gm { color: var(--info); border-color: color-mix(in srgb, var(--info) 40%, var(--line)); }
+.card.table .why { font-size: 12px; color: var(--dim); padding: 0 10px; }
+.card.table .tbody { display: flex; gap: 10px; align-items: baseline; padding: 4px 10px; }
+.card.table .dice { font-weight: 700; color: var(--accent); white-space: nowrap; font-size: 13px; }
+.card.table .result { font-size: 14px; color: var(--text); }
+.card.table .sub { font-size: 11px; color: var(--faint); padding: 0 10px 4px 20px; }
+.card.table .body:empty { display: none; }
 </style>

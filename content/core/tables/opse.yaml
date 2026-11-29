@@ -2,6 +2,7 @@ tables:
 - id: opse.action-focus
   name: Action Focus
   category: focus
+  use: {"when": "an open question about what someone does or what an event is about (pair with Topic Focus)"}
   roll: card
   entries:
   - rank: '2'
@@ -34,6 +35,7 @@ tables:
 - id: opse.detail-focus
   name: Detail Focus
   category: focus
+  use: {"when": "an open question about a quality: what it looks like, how it feels, what's off about it"}
   roll: card
   entries:
   - rank: '2'
@@ -66,6 +68,7 @@ tables:
 - id: opse.topic-focus
   name: Topic Focus
   category: focus
+  use: {"when": "an open question about what something concerns (a message, a rumour, a file's contents)", "triggers": ["what's on the chip", "what's in the file", "what is it about", "what does the message say"]}
   roll: card
   entries:
   - rank: '2'
@@ -98,6 +101,7 @@ tables:
 - id: opse.scene-complication
   name: Scene Complication
   category: scene
+  use: {"when": "a scene needs a complication or obstacle"}
   roll: d6
   entries:
   - range: 1
@@ -132,6 +136,7 @@ tables:
 - id: opse.pacing-move
   name: Pacing Move
   category: gm
+  use: {"when": "the scene stalls or the player waits: something should happen", "triggers": ["i wait", "i hang around", "nothing happens", "kill time"]}
   roll: d6
   entries:
   - range: 1
@@ -149,6 +154,7 @@ tables:
 - id: opse.failure-move
   name: Failure Move
   category: gm
+  use: {"when": "a roll failed and the consequences should bite"}
   roll: d6
   entries:
   - range: 1
@@ -166,6 +172,7 @@ tables:
 - id: opse.random-event
   name: Random Event
   category: gm
+  use: {"when": "something unexpected should crash into the scene"}
   roll: d6
   entries:
   - range:
@@ -175,6 +182,7 @@ tables:
 - id: opse.how
   name: Oracle (How)
   category: oracle
+  use: {"when": "a 'how much / how good / how bad' question about the world", "triggers": ["how much", "how many", "how big", "how bad", "how well", "how strong"]}
   roll: d6
   entries:
   - range: 1
@@ -243,6 +251,7 @@ tables:
 - id: opse.plot-hook
   name: Plot Hook
   category: plot
+  use: {"when": "inventing a new mystery or lead"}
   roll: d6
   entries:
   - range:
@@ -284,6 +293,7 @@ tables:
 - id: opse.npc-goal
   name: NPC Goal
   category: npc
+  use: {"when": "you need to know what a person wants", "triggers": ["what does she want", "what does he want", "what do they want"]}
   roll: card
   entries:
   - rank: '2'
@@ -332,6 +342,7 @@ tables:
 - id: opse.npc
   name: NPC Generator
   category: npc
+  use: {"when": "a new person appears and needs an identity, a goal and a notable feature", "triggers": ["a stranger", "someone new", "who is this", "who is that", "who's there", "new face"]}
   roll: d6
   entries:
   - range:
@@ -375,6 +386,7 @@ tables:
 - id: opse.object
   name: Object
   category: crawl
+  use: {"when": "searching a room for anything useful or valuable", "triggers": ["search the room", "look for anything", "search for anything", "check the desk", "go through the drawers"]}
   roll: d6
   entries:
   - range:
@@ -409,6 +421,7 @@ tables:
 - id: opse.crawl-area
   name: 'Building Crawl: New Area'
   category: crawl
+  use: {"when": "exploring a building or site room by room: what's in the next area", "triggers": ["next room", "go deeper", "explore the", "further inside", "the next floor"]}
   roll: d6
   entries:
   - range:

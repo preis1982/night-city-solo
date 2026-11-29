@@ -205,7 +205,10 @@ When in doubt, leave it out. Empty lists are normal.`
   const playerText = events.filter(e => e.type === 'PlayerActed').map(e => (e as { text: string }).text).join(' ')
   const buying = hasBuyIntent(playerText)
   if (buying && o.items_gained.length) dropped.push(`items ${o.items_gained.map(i => i.name).join(', ')}: purchases go through the shop`)
-  for (const it of buying ? [] : o.items_gained) {
+  // a loot table was rolled this turn: the table already decided what was found (and added it)
+  const looted = events.some(e => e.type === 'TableRolled' && content.table((e as { tableId: string }).tableId)?.category === 'loot')
+  if (looted && o.items_gained.length) dropped.push(`items ${o.items_gained.map(i => i.name).join(', ')}: the loot table decided what was found`)
+  for (const it of buying || looted ? [] : o.items_gained) {
     const name = it.name.trim()
     const words = name.toLowerCase().split(/\W+/).filter(w => w.length > 3)
     if (!name || !words.some(w => lower.includes(w))) { dropped.push(`item ${name}: not in the narration`); continue }

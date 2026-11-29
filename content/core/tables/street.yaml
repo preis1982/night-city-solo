@@ -3,6 +3,7 @@ tables:
   - id: street.encounter
     name: Street Encounter (Combat Zone)
     category: encounter
+    use: {"when": "moving through dangerous streets, or lingering out in the open at night", "triggers": ["cut through", "through the alley", "walk the streets", "head out into", "take the back streets"]}
     roll: 2d6
     entries:
       - { range: [2, 3], text: "Ambush in a choke point: {{spawn:gang-lieutenant}} and {{spawn:street-punk x1d6+1}}" }
@@ -18,6 +19,7 @@ tables:
   - id: street.scene-detail
     name: Street Scene Detail
     category: scene
+    use: {"when": "arriving somewhere or looking around: what's going on here", "triggers": ["look around", "what do i see", "scan the room", "take in the scene", "what's going on here"], "on": ["arrive"]}
     roll: d10
     entries:
       - { range: 1, text: "A dead vending machine someone keeps kicking anyway" }
@@ -34,6 +36,7 @@ tables:
   - id: street.npc-mood
     name: NPC Mood
     category: npc
+    use: {"when": "meeting someone: what mood they're in", "triggers": ["read the room", "what mood", "how does she seem", "how does he seem"]}
     roll: d6
     entries:
       - { range: 1, text: "Hostile" }
@@ -79,6 +82,7 @@ tables:
   - id: street.gig
     name: Gig Generator
     category: gig
+    use: {"when": "a fixer or client offers a one-off job (outside the gig board)", "triggers": ["offers me a job", "has a job for me"]}
     roll: d6
     entries:
       - { range: [1, 6], text: "Client: {{table:street.gig-client}} · Job: {{table:street.gig-job}} · Twist: {{table:street.gig-twist}} · Pay: {{roll:2d6}}00eb each" }
@@ -86,6 +90,7 @@ tables:
   - id: street.pockets
     name: What's In Their Pockets
     category: loot
+    use: {"when": "searching a body or someone's things", "triggers": ["pockets", "loot", "search the body", "search the bodies", "pat down", "rummage", "frisk", "go through his", "go through her", "go through their"]}
     roll: d6
     entries:
       - { range: 1, text: "Nothing but lint and a cracked agent" }

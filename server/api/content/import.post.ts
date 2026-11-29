@@ -10,6 +10,9 @@ const Body = z.object({
   roll: z.string().regex(/^\d*d\d+$/),
   category: z.string().max(40).optional(),
   text: z.string().min(1).max(50_000),
+  /** when the GM should roll it (plain words) and words in your actions that roll it */
+  when: z.string().max(200).optional(),
+  triggers: z.string().max(400).optional(),
   dryRun: z.boolean().default(false),
 })
 
@@ -18,6 +21,10 @@ export default defineEventHandler(async (event) => {
   const body = await readValidatedBody(event, Body.parse)
   const { table, errors } = parsePastedTable(body)
   if (!table) return { ok: false, errors }
+  if (body.when?.trim()) {
+    const triggers = (body.triggers ?? '').split(',').map(t => t.trim().toLowerCase()).filter(t => t.length >= 3).slice(0, 12)
+    Object.assign(table, { use: { when: body.when.trim(), ...(triggers.length ? { triggers } : {}) } })
+  }
   if (body.dryRun) return { ok: true, table }
 
   const dir = join(resolve(useRuntimeConfig().contentDir), 'private', 'homebrew')

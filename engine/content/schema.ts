@@ -28,11 +28,21 @@ const EntryBase = z.object({
  *  {{roll:2d6}}  inline dice
  *  {{spawn:template-id}} or {{spawn:template-id x1d6+1}}  suggest spawning enemies (never automatic)
  */
+/** When a table should be rolled: told to the GM planner, and used by code to roll it on clear cues. */
+export const TableUseSchema = z.object({
+  /** in plain words, for the GM: "searching a body or someone's stuff" */
+  when: z.string().max(200),
+  /** words in what the player types that should roll this table ("loot", "pockets") */
+  triggers: z.array(z.string().max(40)).default([]),
+  /** situations the engine recognises: first visit to a place */
+  on: z.array(z.enum(['arrive'])).default([]),
+})
 const TableMeta = {
   id: Id,
   name: z.string(),
   category: z.string().default('misc'),
   description: z.string().optional(),
+  use: TableUseSchema.optional(),
 }
 
 export const CardTableSchema = z.object({

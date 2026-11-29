@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import { ActionSchema } from '~~/engine/dispatch'
-import { inventoryIntents, pathIntent, stealthIntents, workIntent } from '~~/engine/intents'
+import { inventoryIntents, pathIntent, situationTables, stealthIntents, tableIntents, workIntent } from '~~/engine/intents'
 
 const Body = z.object({
   text: z.string().min(1).max(2000),
@@ -69,6 +69,15 @@ export default defineEventHandler(async (event) => {
       plan.assessment = 'check the gig board'
     }
   }
+  // tables the GM picked are marked as the GM's; clear cues in the player's words add their table (max 2 tables a turn)
+  for (const a of plan.actions) if (a.type === 'table.roll') a.by ??= 'gm'
+  if (!chosen?.length) {
+    const cue = tableIntents(text, state, content).filter(c => c.type === 'table.roll' && !plan.actions.some(a => a.type === 'table.roll' && a.tableId === c.tableId))
+    if (cue.length && plan.actions.filter(a => a.type === 'table.roll').length < 2) {
+      plan.actions.push(...cue)
+      plan.assessment = [plan.assessment !== 'No roll needed.' ? plan.assessment : '', 'roll a table'].filter(Boolean).join('; ')
+    }
+  }
   const failed: string[] = [...plan.dropped]
   // "I want to sneak in and…": the GM plans the infiltration (LLM) before anything else happens
   if ('infiltrate' in plan && plan.infiltrate && !state.combat && state.stealth?.status !== 'active') {
@@ -97,6 +106,14 @@ export default defineEventHandler(async (event) => {
       if (TURN_ACTIONS.has(action.type) || SELF_ADVANCING.has(action.type) || (action.type === 'combat.start' && wasInCombat === false)) usedCombatTurn = true
     }
     catch (e: any) { failed.push(`${action.type}: ${e?.statusMessage ?? e.message}`) }
+  }
+  // a first visit somewhere rolls the place's arrival table, so the narrator has real details to work with
+  const arrived = getLog(id, startTurn + 1).flatMap(t => t.events).find(e => e.type === 'LocationEntered' && e.firstVisit) as { name: string } | undefined
+  if (arrived && !state.combat && !plan.actions.some(a => a.type === 'table.roll')) {
+    for (const a of situationTables(content, 'arrive', `first time at ${arrived.name}: what's going on here`)) {
+      try { state = applyAction(id, a).state }
+      catch (e: any) { failed.push(`table: ${e?.statusMessage ?? e.message}`) }
+    }
   }
   // In a fight, anything else the player did (a check, talking) still costs their turn: enemies act.
   if (state.combat && !usedCombatTurn) {

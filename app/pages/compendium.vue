@@ -2,7 +2,7 @@
 import { PERK_LABEL, type Perk } from '~~/engine/allies'
 // Reference: read every table, oracle, enemy template and item in the loaded content packs.
 interface Entry { text: string, range?: number | [number, number], rank?: string, weight?: number }
-interface Table { id: string, name: string, category: string, roll: string, description?: string, entries: Entry[], pack: string }
+interface Table { id: string, name: string, category: string, roll: string, description?: string, entries: Entry[], pack: string, use?: { when: string, triggers: string[], on: string[] } }
 interface Oracle { id: string, name: string, description?: string, dice: string, pack: string, likelihoods: { id: string, label: string, outcomes: { range: [number, number], result: string }[] }[], modifier?: { dice: string, outcomes: { range: [number, number], text: string | null }[] } }
 interface Npc { id: string, name: string, tier: string, description?: string, hp: number, armor: { head: number, body: number }, stats: Record<string, number>, skills: Record<string, number>, weapons: { name: string, damage: string, skill: string }[], cyberware: string[], behavior: string[], pack: string, ally?: { rate: number, minRep: number, perk: Perk, personality: string, wants?: string } }
 interface Item { id: string, name: string, kind: string, price: number, description: string, availability: string, pack: string }
@@ -14,7 +14,7 @@ const route = useRoute()
 onMounted(() => { const t = String(route.query.tab ?? ''); if (['tables', 'oracles', 'enemies', 'items', 'import', 'rules'].includes(t)) tab.value = t as typeof tab.value })
 
 // ---- import your own tables (saved to the private homebrew pack; the GM can roll on them too) ----
-const imp = reactive({ id: '', name: '', roll: 'd6', category: '', text: '' })
+const imp = reactive({ id: '', name: '', roll: 'd6', category: '', text: '', when: '', triggers: '' })
 const impResult = ref<{ ok: boolean, errors?: string[], table?: { entries: unknown[] } } | null>(null)
 async function reloadData() { data.value = await $fetch<Full>('/api/content/full') }
 async function runImport(dryRun: boolean) {
@@ -102,6 +102,7 @@ function jump(id: string) {
             <button class="mini" title="an example result (nothing is saved)" @click="example(t)">example roll</button>
           </header>
           <p v-if="t.description" class="dim small">{{ t.description }}</p>
+          <p v-if="t.use" class="small usewhen">🎲 The GM rolls it when: {{ t.use.when }}<span v-if="t.use.triggers.length" class="dim"> · your words: {{ t.use.triggers.map(x => `“${x}”`).join(', ') }}</span><span v-if="t.use.on.includes('arrive')" class="dim"> · and on a first visit to a place</span></p>
           <table class="entries">
             <tbody>
             <tr v-for="(e, i) in t.entries" :key="i">
@@ -186,6 +187,11 @@ function jump(id: string) {
           </div>
           <textarea v-model="imp.text" rows="10" placeholder="1-2 A quiet night&#10;3-5 Something's off&#10;6 Gunfire" />
           <div class="row">
+            <input v-model="imp.when" placeholder="use when… (for the GM), e.g. 'drinking in a Watson bar'" style="flex: 2">
+            <input v-model="imp.triggers" placeholder="trigger words, comma separated: bar, drink, bartender" style="flex: 1.5">
+          </div>
+          <p class="dim small" style="margin: 0">With a "use when", the GM rolls this table when it fits, and the trigger words in what you type roll it automatically.</p>
+          <div class="row">
             <button @click="runImport(true)">Check</button>
             <button class="primary" @click="runImport(false)">Save</button>
             <span v-if="impResult?.ok" class="ok small">✓ {{ impResult.table?.entries.length }} entries OK</span>
@@ -245,6 +251,7 @@ function jump(id: string) {
 .statrow { display: flex; flex-wrap: wrap; gap: 2px 10px; }
 .mini { padding: 1px 8px; font-size: 12px; }
 .importer code { color: var(--info); }
+.usewhen { color: var(--warn); margin: 0; }
 .ok { color: var(--success); } .bad { color: var(--danger); }
 .empty { padding: 40px; text-align: center; }
 @media (max-width: 800px) { .body { grid-template-columns: 1fr; } .side { position: static; flex-direction: row; flex-wrap: wrap; } }
