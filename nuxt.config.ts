@@ -1,6 +1,8 @@
 export default defineNuxtConfig({
   compatibilityDate: '2026-11-01',
   devtools: { enabled: false },
+  // reachable from other devices on the home network during development (http://<this PC's IP>:3000)
+  devServer: { host: '0.0.0.0' },
   css: ['~/assets/main.css'],
   app: { head: { title: 'Night City Solo', meta: [{ name: 'viewport', content: 'width=device-width, initial-scale=1' }] } },
   // Override at runtime with NUXT_OLLAMA_URL, NUXT_OLLAMA_MODEL, NUXT_OLLAMA_NUM_CTX, NUXT_DB_PATH, NUXT_MIGRATIONS_DIR, NUXT_CONTENT_DIR
