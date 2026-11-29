@@ -17,6 +17,8 @@ export function describeEvent(e: GameEvent, s?: GameState): string {
     case 'SceneClosed': return `Scene ${e.no} closed. Chaos ${e.chaosDelta >= 0 ? '+' : ''}${e.chaosDelta} → ${e.chaos}.`
     case 'ChaosChanged': return `Chaos ${e.from} → ${e.to}.`
     case 'ThreadAdded': return `New thread: ${e.title}`
+    case 'Flatlined': return `${e.name} FLATLINES${e.killedBy ? `, killed by ${e.killedBy}` : ''}. The city doesn't stop.`
+    case 'Succession': return `${e.fallen} is remembered. ${e.next} picks up where they left off.`
     case 'GuardsRadioed': return `${e.by} radios it in (${e.what}): ${e.called.join(', ')} ${e.called.length > 1 ? 'are' : 'is'} coming to look.`
     case 'ClockTicked': return `${e.known ? e.name : 'Someone'} ${e.to > e.from ? 'moves closer to their goal' : 'is set back'} (${e.to}/${e.size}: ${e.reason}).`
     case 'FactionMoved': return `${e.known ? e.name : 'A faction you don\'t know yet'} makes a move${e.known ? `: ${e.goal}` : ''}.${e.threadLost ? ` "${e.threadLost}" is lost to them.` : ''}`

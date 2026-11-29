@@ -121,3 +121,33 @@ describe('heat', () => {
     expect(trouble).toBeGreaterThan(10)
   })
 })
+
+describe('death and the next character', () => {
+  const dead = () => {
+    for (let seed = 1; seed < 60; seed++) {
+      let s = createInitialState('d', seed)
+      s.pc.hp = 2; s.pc.armor = { head: 0, body: 0 }
+      s = run(s, { type: 'npc.spawn', template: 'cyberpsycho', count: 1 }, { type: 'combat.start' }).state
+      for (let i = 0; i < 40 && s.combat; i++) s = run(s, s.pc.hp < 1 ? { type: 'combat.advance' } : { type: 'combat.cover' }).state
+      if (s.pc.dead) return s
+    }
+    throw new Error('never died')
+  }
+  it('a failed death save flatlines the character and blocks play', () => {
+    const s = dead()
+    expect(s.pc.killedBy).toMatch(/Cyberpsycho/)
+    expect(() => run(s, { type: 'check', skill: 'Athletics', dv: 10 })).toThrow(/dead/)
+  })
+  it('the next character inherits the world, a memorial and a revenge thread', () => {
+    let s = dead()
+    s.threads.push({ id: 'tx', title: 'The big job', status: 'open', progress: 0, notes: [], kind: 'side', known: true })
+    s.heat = { cops: 5 }
+    s = run(s, { type: 'pc.create', character: suggestedBuild('nomad', 'Rook') }).state
+    expect(s.pc.name).toBe('Rook')
+    expect(s.pc.dead).toBeUndefined()
+    expect(s.fallen![0]!.name).toBe('Nyx')
+    expect(s.threads.find(t => t.id === 'tx')!.status).toBe('open')
+    expect(s.threads.some(t => t.title === 'Avenge Nyx')).toBe(true)
+    expect(s.heat).toEqual({})
+  })
+})

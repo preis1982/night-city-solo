@@ -43,6 +43,7 @@ const here = computed(() => state.value?.locations?.find(l => l.id === state.val
 const mode = computed(() => {
   const s = state.value
   if (!s) return { id: 'none', label: '', detail: '' }
+  if (s.pc.dead) return { id: 'dead', label: '✝ FLATLINED', detail: s.pc.killedBy ? `killed by ${s.pc.killedBy}` : s.pc.name }
   if (s.pc.hp < 1 && (s.pc.deathSaves ?? 0) >= 0) return { id: 'dying', label: '☠ DYING', detail: 'stabilize or flatline' }
   if (s.combat) {
     const cur = s.combat.order[s.combat.turn]
@@ -405,6 +406,11 @@ onMounted(async () => {
         ● {{ health?.ollama.model ?? 'ollama' }}
       </div>
     </header>
+    <div v-if="state?.pc.dead" class="flatline">
+      <div><b>{{ state.pc.name }}</b> is dead{{ state.pc.killedBy ? `, killed by ${state.pc.killedBy}` : '' }}. The city doesn't stop: the threads, the people and the factions are all still out there.</div>
+      <div v-if="state.fallen?.length" class="small dim">Remembered: {{ state.fallen.map(f => `${f.name} (${f.role}, ${f.date})`).join(' · ') }}</div>
+      <NuxtLink class="next" :to="{ path: '/create', query: { campaign: currentId } }">Next edgerunner ▸</NuxtLink>
+    </div>
 
     <!-- new campaign / world reveal -->
     <div v-if="showNew || building || reveal" class="overlay">
@@ -687,6 +693,9 @@ onMounted(async () => {
 .app.mode-stealth-alarmed { --mode: #ff6a3d; }
 .app.mode-safehouse { --mode: var(--green); }
 .app.mode-netrun { --mode: var(--cyan); }
+.app.mode-dead { --mode: #8a93a8; filter: saturate(.6); }
+.flatline { margin: 10px 16px 0; padding: 10px 14px; border: 1px solid var(--danger); border-radius: 6px; background: color-mix(in srgb, var(--danger) 10%, var(--panel)); display: flex; flex-direction: column; gap: 6px; }
+.flatline .next { align-self: flex-start; padding: 4px 12px; border-radius: 4px; background: var(--accent); color: var(--bg); font-weight: 700; text-decoration: none; }
 .app:not(.mode-explore):not(.mode-none) :deep(.panel) { border-color: color-mix(in srgb, var(--mode) 22%, var(--line)); }
 @keyframes dying { 50% { background-color: #1a0a0f; } }
 .modebadge { font-size: 12px; font-weight: 700; letter-spacing: .08em; padding: 3px 10px; border-radius: 4px; border: 1px solid var(--mode); color: var(--mode); background: color-mix(in srgb, var(--mode) 12%, transparent); white-space: nowrap; }

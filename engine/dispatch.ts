@@ -214,6 +214,7 @@ export const T = {
 export function dispatch(prev: GameState, action: Action, content: ContentRegistry): DispatchResult {
   const s = migrateState(structuredClone(prev))
   const ctx: Ctx = { s, rng: createRng(s.rngState), content, events: [] }
+  if (s.pc.dead && DEAD_BLOCKED.test(action.type)) throw new ActionError(`${s.pc.name} is dead. Make a new character to go on.`)
 
   try {
     handlers[action.type](ctx, action as never)
@@ -221,6 +222,15 @@ export function dispatch(prev: GameState, action: Action, content: ContentRegist
     resolvePendingFights(ctx, threadDeps(ctx))
     checkDeadlines(ctx, threadDeps(ctx))
     if (s.gigOffers?.length) s.gigOffers = s.gigOffers.filter(o => o.expires >= s.date)
+    // a failed death save is the end
+    if ((ctx.s.pc.deathSaves ?? 0) < 0 && !ctx.s.pc.dead) {
+      const killer = [...ctx.events].reverse().find(e => e.type === 'TakenOut' && e.fate === 'finished') as { by: string } | undefined
+      const lastHit = [...ctx.events].reverse().find(e => e.type === 'DamageDealt' && e.target === 'pc') as { attacker: string } | undefined
+      ctx.s.pc.dead = true
+      ctx.s.pc.killedBy = killer?.by ?? (lastHit ? ctx.s.npcs.find(n => n.id === lastHit.attacker)?.name : undefined)
+      ctx.s.combat = null
+      ctx.events.push({ type: 'Flatlined', name: ctx.s.pc.name, killedBy: ctx.s.pc.killedBy })
+    }
     heatFromEvents(ctx.s, ctx.events, (t) => {
       const id = newId(ctx, 't')
       ctx.s.threads.push({ ...t, id, status: 'open', progress: 0, notes: [] })
@@ -453,6 +463,26 @@ function leaveCrew(ctx: Ctx, npcId: string, reason: string) {
   if (!n) return
   n.ally = false
   ctx.events.push({ type: 'CrewLeft', id: n.id, name: n.name, reason })
+}
+
+/** What a dead character can't do. */
+const DEAD_BLOCKED = /^(combat\.|stealth\.|netrun\.|item\.|heal\.|rest$|check$|thread\.(attempt|improvise)|gig\.|crew\.|cyber\.|location\.enter|token\.move|luck\.|skill\.improve|role\.improve)/
+
+/** The old character goes into the memorial; the world carries on for the next one. */
+function succession(ctx: Ctx, old: GameState['pc'], nextName: string) {
+  const s = ctx.s
+  ;(s.fallen ??= []).push({ name: old.name, role: old.role, date: s.date, killedBy: old.killedBy, rep: old.rep ?? 0, turn: s.turn })
+  for (const t of s.threads) if (t.status === 'open' && (t.title.startsWith('Personal:') || t.wanted || t.gig)) { t.status = 'abandoned'; t.notes.push(`${old.name} died`) }
+  for (const c of [...(s.crew ?? [])]) leaveCrew(ctx, c.npcId, `${old.name} is gone`)
+  s.heat = {}
+  s.combat = null
+  s.stealth = null
+  s.netrun = null
+  let avengeThreadId: string | undefined
+  if (old.killedBy) {
+    avengeThreadId = addThread(ctx, `Avenge ${old.name}`, `${old.name} (${old.role}) died at the hands of ${old.killedBy} on ${s.date}. ${nextName} knew them.`, `Find out who sent ${old.killedBy}, and make it right`, { locationIds: undefined })
+  }
+  ctx.events.push({ type: 'Succession', fallen: old.name, next: nextName, avengeThreadId })
 }
 
 function addThread(ctx: Ctx, title: string, summary: string, goal: string, extra: Partial<Thread> = {}) {
@@ -803,9 +833,13 @@ const handlers: Handlers = {
   'thread.attempt': (ctx, a) => attemptPath(ctx, threadDeps(ctx), a.id, a.stepId, a.pathId),
   'thread.improvise': (ctx, a) => improvise(ctx, threadDeps(ctx), a.id, a.stepId, a.text, a.skill, a.difficulty),
   'pc.create': (ctx, a) => {
-    if (ctx.s.combat) throw new ActionError('Not in the middle of a fight')
-    try { ctx.s.pc = buildCharacter(a.character, ctx.content) }
+    if (ctx.s.combat && !ctx.s.pc.dead) throw new ActionError('Not in the middle of a fight')
+    const old = ctx.s.pc
+    let next
+    try { next = buildCharacter(a.character, ctx.content) }
     catch (e) { throw new ActionError((e as Error).message) }
+    if (old.dead) succession(ctx, old, next.name)
+    ctx.s.pc = next
     ctx.events.push({ type: 'CharacterCreated', name: ctx.s.pc.name, role: ctx.s.pc.role })
   },
   'lifepath.roll': (ctx) => {

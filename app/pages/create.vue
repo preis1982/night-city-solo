@@ -16,6 +16,13 @@ const stage = ref<'build' | 'lifepath' | 'world'>('build')
 const busy = ref(false)
 const error = ref('')
 const state = ref<GameState | null>(null)
+const previous = ref<GameState['pc'] | null>(null)
+onMounted(async () => {
+  if (!campaignId.value) return
+  const camp = await $fetch<{ state: GameState }>(`/api/campaigns/${campaignId.value}`).catch(() => null)
+  previous.value = camp?.state.pc ?? null
+  if (previous.value?.dead) c.value.name = ''
+})
 
 const role = computed(() => ROLES.find(r => r.id === c.value.roleId)!)
 const kit = computed(() => KITS[c.value.roleId])
@@ -85,6 +92,7 @@ async function finish() {
 
     <main v-else-if="stage === 'build'" class="grid">
       <section class="panel stack">
+        <div v-if="previous?.dead" class="small fallen">{{ previous.name }} is gone{{ previous.killedBy ? `, killed by ${previous.killedBy}` : '' }}. Who picks up where they left off? They inherit the world{{ previous.killedBy ? ', and a reason to settle the score' : '' }}.</div>
         <h2>Who</h2>
         <input v-model="c.name" placeholder="name or handle">
         <div class="roles">
@@ -175,6 +183,7 @@ h2 span { text-transform: none; letter-spacing: 0; margin-left: 6px; }
 .lp { padding: 2px 0; border-bottom: 1px solid #ffffff08; }
 .lp .dim { display: inline-block; width: 70px; }
 .empty { margin: 24px; }
+.fallen { color: var(--danger); border-left: 2px solid var(--danger); padding-left: 8px; }
 .pulse { animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .5; } }
 @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }

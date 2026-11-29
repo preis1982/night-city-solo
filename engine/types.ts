@@ -254,6 +254,9 @@ export interface PlayerCharacter {
   rep?: number
   /** drugs in the system: bonus to some skills during one scene ("*" = every check) */
   buffs?: { name: string, skills: string[], value: number, scene: number, crash: number }[]
+  /** flatlined: only a new character can go on */
+  dead?: boolean
+  killedBy?: string
   /** weapons taken when captured, returned by the "get your gear back" step */
   confiscated?: Weapon[]
   lifestyle?: { name: string, rent: number }
@@ -328,6 +331,8 @@ export interface GameState {
   locations: Location[]
   /** where the player character currently is */
   locationId?: string
+  /** characters who died in this campaign (the world goes on) */
+  fallen?: { name: string, role: string, date: string, killedBy?: string, rep: number, turn: number }[]
   /** heat 0-10: 'cops' and faction ids */
   heat?: Record<string, number>
   /** people working with the character: hired by the day, or friends who joined */
@@ -383,6 +388,8 @@ export type GameEvent =
   | { type: 'NpcFled', id: string, name: string }
   | { type: 'DeathSave', roll: number, target: number, survived: boolean }
   | { type: 'CombatEnded', outcome: 'victory' | 'fled' | 'defeat' | 'ended' }
+  | { type: 'Flatlined', name: string, killedBy?: string }
+  | { type: 'Succession', fallen: string, next: string, avengeThreadId?: string }
   | { type: 'GuardsRadioed', by: string, called: string[], what: string }
   | { type: 'ClockTicked', id: string, name: string, from: number, to: number, size: number, reason: string, known: boolean }
   | { type: 'FactionMoved', id: string, name: string, goal: string, moves: number, threadLost?: string, known: boolean }
