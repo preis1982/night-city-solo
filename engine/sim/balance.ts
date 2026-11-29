@@ -44,7 +44,7 @@ export function simulateFight(m: Matchup, seed: number, content: ContentRegistry
   s = dispatch(s, { type: 'combat.start' }, content).state
   let downed = false, healed = 0, outcome = 'ended', rounds = 1
   for (let i = 0; i < 400 && s.combat; i++) {
-    let a: Action = { type: 'combat.attack' }
+    let a: Action = { type: 'combat.attack', aim: 'body' }
     const pcC = s.combat.order.find(c => c.id === 'pc')
     const kit = (s.pc.inventory ?? []).find(x => (x.itemId === 'med-kit' || x.itemId === 'trauma-pack') && x.qty > 0)
     const best = s.pc.weapons.filter(isGun).sort((x, y) => (y.loaded ?? 99) - (x.loaded ?? 99))[0]

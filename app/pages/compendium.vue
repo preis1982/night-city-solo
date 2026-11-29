@@ -8,7 +8,9 @@ interface Item { id: string, name: string, kind: string, price: number, descript
 interface Full { packs: { id: string, name: string, attribution?: string }[], tables: Table[], oracles: Oracle[], npcs: Npc[], items: Item[], errors: string[] }
 
 const data = ref<Full | null>(null)
-const tab = ref<'tables' | 'oracles' | 'enemies' | 'items' | 'import'>('tables')
+const tab = ref<'tables' | 'oracles' | 'enemies' | 'items' | 'import' | 'rules'>('tables')
+const route = useRoute()
+onMounted(() => { const t = String(route.query.tab ?? ''); if (['tables', 'oracles', 'enemies', 'items', 'import', 'rules'].includes(t)) tab.value = t as typeof tab.value })
 
 // ---- import your own tables (saved to the private homebrew pack; the GM can roll on them too) ----
 const imp = reactive({ id: '', name: '', roll: 'd6', category: '', text: '' })
@@ -75,7 +77,7 @@ function jump(id: string) {
       <h1><span class="neon">NIGHT CITY</span> SOLO · compendium</h1>
       <AppNav />
       <nav class="row tabs">
-        <button v-for="t in ['tables', 'oracles', 'enemies', 'items', 'import'] as const" :key="t" :class="{ on: tab === t }" @click="tab = t">{{ t }}</button>
+        <button v-for="t in ['tables', 'oracles', 'enemies', 'items', 'import', 'rules'] as const" :key="t" :class="{ on: tab === t }" @click="tab = t">{{ t }}</button>
       </nav>
       <input v-model="q" placeholder="search names and entries…" style="width: min(320px, 40vw)">
     </header>
@@ -97,6 +99,7 @@ function jump(id: string) {
           </header>
           <p v-if="t.description" class="dim small">{{ t.description }}</p>
           <table class="entries">
+            <tbody>
             <tr v-for="(e, i) in t.entries" :key="i">
               <td class="rng">{{ label(e) }}</td>
               <td>
@@ -110,6 +113,7 @@ function jump(id: string) {
                 </template>
               </td>
             </tr>
+          </tbody>
           </table>
           <div v-if="rolls[t.id]" class="result">
             <div><span class="dim small">example:</span> {{ rolls[t.id]!.text }}</div>
@@ -125,10 +129,12 @@ function jump(id: string) {
           <header><b>{{ o.name }}</b> <span class="dim small">{{ o.dice }} · {{ o.pack }}</span></header>
           <p v-if="o.description" class="dim small">{{ o.description }}</p>
           <table class="entries grid">
+            <tbody>
             <tr v-for="l in o.likelihoods" :key="l.id">
               <td class="rng">{{ l.label }}</td>
               <td><span v-for="(oc, i) in l.outcomes" :key="i" class="oc" :class="oc.result.toLowerCase().startsWith('yes') ? 'yes' : 'no'">{{ oc.range[0] === oc.range[1] ? oc.range[0] : `${oc.range[0]}–${oc.range[1]}` }} {{ oc.result }}</span></td>
             </tr>
+          </tbody>
           </table>
           <div v-if="o.modifier" class="small dim">modifier {{ o.modifier.dice }}: {{ o.modifier.outcomes.filter(x => x.text).map(x => `${x.range[0]}–${x.range[1]} ${x.text}`).join(' · ') }}</div>
         </article>
@@ -147,6 +153,9 @@ function jump(id: string) {
           <div v-if="n.behavior.length" class="small dim">{{ n.behavior.join(' · ').replaceAll('_', ' ') }}</div>
         </article>
       </section>
+
+      <!-- rules -->
+      <section v-else-if="tab === 'rules'" class="list wide"><RulesEditor /></section>
 
       <!-- import -->
       <section v-else-if="tab === 'import'" class="list wide">
@@ -172,8 +181,10 @@ function jump(id: string) {
       <!-- items -->
       <section v-else class="list wide">
         <table class="panel entries items">
+          <tbody>
           <tr><th>item</th><th>kind</th><th>price</th><th>where</th><th>what it does</th></tr>
           <tr v-for="i in items" :key="i.id"><td><b>{{ i.name }}</b></td><td class="dim">{{ i.kind }}</td><td>{{ i.price }}eb</td><td class="dim">{{ i.availability }}</td><td class="small">{{ i.description }}</td></tr>
+        </tbody>
         </table>
       </section>
     </main>

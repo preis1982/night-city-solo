@@ -124,3 +124,17 @@ describe('paste importer', () => {
     expect(r.errors.join()).toMatch(/value 3 matched 0/)
   })
 })
+
+import { parseSkillList } from '../content/import'
+describe('skill list paste', () => {
+  it('reads headings, stats and cost multipliers', () => {
+    const r = parseSkillList('FIGHTING SKILLS\nBrawling (DEX)\nEvasion DEX\nNET\nInterface INT x2\nBasic Tech - TECH\nnonsense line that is far too long to be a category heading here\n')
+    expect(r.skills).toEqual([
+      { name: 'Brawling', stat: 'DEX', category: 'Fighting', cost: 1 },
+      { name: 'Evasion', stat: 'DEX', category: 'Fighting', cost: 1 },
+      { name: 'Interface', stat: 'INT', category: 'Net', cost: 2 },
+      { name: 'Basic Tech', stat: 'TECH', category: 'Net', cost: 1 },
+    ])
+    expect(r.errors).toHaveLength(1)
+  })
+})
