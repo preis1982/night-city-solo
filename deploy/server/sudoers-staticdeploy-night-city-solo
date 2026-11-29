@@ -1,0 +1,2 @@
+# staticdeploy (GitHub Actions) may run exactly this script as root, with no arguments.
+staticdeploy ALL=(root) NOPASSWD: /usr/local/bin/deploy-night-city-solo ""

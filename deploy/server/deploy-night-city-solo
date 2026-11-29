@@ -1,0 +1,13 @@
+#!/bin/bash
+# Pull the latest night-city-solo image and recreate its OMV-managed stack.
+# Run by CI as: sudo /usr/local/bin/deploy-night-city-solo  (takes no arguments)
+set -euo pipefail
+STACK_DIR=/srv/dev-disk-by-uuid-49b57972-0781-4739-92eb-10d4004c317a/docker/night-city-solo
+cd "$STACK_DIR"
+files=(-f night-city-solo.yml)
+[ -f compose.override.yml ] && files+=(-f compose.override.yml)
+docker compose "${files[@]}" pull
+# --wait blocks until the Dockerfile HEALTHCHECK (/api/health) passes,
+# so a broken release fails the CI job instead of silently going live.
+docker compose "${files[@]}" up -d --force-recreate --wait --wait-timeout 120
+docker image prune -f
