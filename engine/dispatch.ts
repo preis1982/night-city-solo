@@ -12,6 +12,7 @@ import { sceneChangedForBuffs, buy, chargeRent, changeMoney, clinicCost, Economy
 import { addDays } from './healing'
 import { HealError, patchUp, pcCheck, rest, stabilize, treatInjury, type HealCtx } from './healing'
 import { createWorld, enterLocation, findLocation, WorldInputSchema } from './world'
+import { buildCharacter, CharacterInputSchema } from './chargen'
 import { acceptGig, changeRep, GigError, postBoard, settleGig } from './gigs'
 import { applyPlan, arrivedAt, attemptPath, checkDeadlines, improvise, markStepDone, resolvePendingFights, ThreadError, ThreadPlanSchema, type ThreadDeps } from './threads'
 import { buildMap, distance, MapInputSchema, stepTo, stepToward, type SceneMap } from './grid'
@@ -56,6 +57,8 @@ export const PcSchema = z.object({
   ip: z.number().int().min(0).max(100_000).optional(),
   humanity: z.number().int().min(-50).max(200).optional(),
   cyberware: z.array(z.object({ id: z.string().max(30), itemId: z.string().max(60).optional(), name: z.string().min(1).max(80) })).max(40).optional(),
+  rep: z.number().int().min(0).max(10).optional(),
+  lifepath: z.array(z.object({ label: z.string().max(40), text: z.string().max(300) })).max(12).optional(),
   buffs: z.array(z.object({ name: z.string().max(80), skills: z.array(z.string().max(40)).max(10), value: z.number().int().min(-5).max(5), scene: z.number().int(), crash: z.number().int().min(0).max(5) })).max(10).optional(),
   confiscated: z.array(z.object({ name: z.string().max(60), skill: z.string().max(40), damage: z.string().max(12), rof: z.number().int(), class: z.enum(['handgun', 'smg', 'shotgun', 'rifle', 'melee', 'brawl']).optional(), notes: z.string().max(200).optional() })).max(20).optional(),
   notes: z.string().max(4000).default(''),
@@ -138,6 +141,8 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('thread.improvise'), id: z.string(), stepId: z.string().optional(), text: z.string().min(1).max(200), skill: z.string().min(1).max(40), difficulty: z.enum(Object.keys(DIFFICULTY_DV) as [Difficulty, ...Difficulty[]]) }),
   z.object({ type: z.literal('thread.planFailed'), id: z.string() }),
   z.object({ type: z.literal('gig.board') }),
+  z.object({ type: z.literal('pc.create'), character: CharacterInputSchema }),
+  z.object({ type: z.literal('lifepath.roll') }),
   z.object({ type: z.literal('gig.accept'), id: z.string() }),
   z.object({ type: z.literal('gig.decline'), id: z.string() }),
   z.object({ type: z.literal('rep.change'), delta: z.number().int().min(-3).max(3), reason: z.string().min(1).max(200) }),
@@ -749,6 +754,52 @@ const handlers: Handlers = {
   },
   'thread.attempt': (ctx, a) => attemptPath(ctx, threadDeps(ctx), a.id, a.stepId, a.pathId),
   'thread.improvise': (ctx, a) => improvise(ctx, threadDeps(ctx), a.id, a.stepId, a.text, a.skill, a.difficulty),
+  'pc.create': (ctx, a) => {
+    if (ctx.s.combat) throw new ActionError('Not in the middle of a fight')
+    try { ctx.s.pc = buildCharacter(a.character, ctx.content) }
+    catch (e) { throw new ActionError((e as Error).message) }
+    ctx.events.push({ type: 'CharacterCreated', name: ctx.s.pc.name, role: ctx.s.pc.role })
+  },
+  'lifepath.roll': (ctx) => {
+    if (ctx.s.pc.lifepath?.length) throw new ActionError(`${ctx.s.pc.name} already has a past`)
+    const roll = (id: string) => roller(ctx, false, id).text
+    const name = () => {
+      // no two people from your past share a first name
+      for (let i = 0; i < 8; i++) {
+        const n = `${roll('lifepath.first-name')} ${roll('lifepath.last-name')}`
+        if (!ctx.s.npcs.some(x => x.name.split(' ')[0] === n.split(' ')[0])) return n
+      }
+      return `${roll('lifepath.first-name')} ${roll('lifepath.last-name')}`
+    }
+    const entries = [
+      { label: 'Grew up', text: roll('lifepath.origin') },
+      { label: 'Family', text: roll('lifepath.family') },
+      { label: 'Seen as', text: roll('lifepath.personality') },
+      { label: 'Values', text: roll('lifepath.value') },
+      { label: 'Friend', text: roll('lifepath.friend') },
+      { label: 'Enemy', text: roll('lifepath.enemy') },
+      { label: 'Love', text: roll('lifepath.love') },
+      { label: 'Goal', text: roll('lifepath.goal') },
+    ]
+    const people: string[] = []
+    const person = (label: string, role: string, attitude: Attitude) => {
+      const id = newId(ctx, 'n')
+      const n = name()
+      ctx.s.npcs.push({ id, name: n, role, description: `${ctx.s.pc.name}'s ${label.toLowerCase()}: ${role}`, notes: [`from ${ctx.s.pc.name}'s past`], attitude, plotRole: 'contact', known: true, status: 'active', hostile: false })
+      people.push(`${n} (${label.toLowerCase()})`)
+      return n
+    }
+    const friend = person('Friend', entries[4]!.text, 'friendly')
+    entries[4]!.text = `${friend}, ${entries[4]!.text}`
+    const enemy = person('Enemy', entries[5]!.text, 'hostile')
+    entries[5]!.text = `${enemy}, ${entries[5]!.text}`
+    if (!/^no one/.test(entries[6]!.text)) { const love = person('Love', entries[6]!.text, 'neutral'); entries[6]!.text = `${love}: ${entries[6]!.text}` }
+    ctx.s.pc.lifepath = entries
+    ctx.s.pc.notes = [ctx.s.pc.notes, ...entries.map(e => `${e.label}: ${e.text}`)].filter(Boolean).join('\n')
+    const goal = entries[7]!.text
+    addThread(ctx, `Personal: ${goal.charAt(0).toUpperCase()}${goal.slice(1)}`, `What ${ctx.s.pc.name} has wanted for years. Grew up in ${entries[0]!.text}; ${entries[1]!.text}.`, goal, { locationIds: undefined })
+    ctx.events.push({ type: 'LifepathRolled', entries, people, goal })
+  },
   'gig.board': ctx => postBoard(ctx.s, ctx.content, ctx.rng, ctx.events, p => newId(ctx, p)),
   'gig.accept': (ctx, a) => { acceptGig(ctx.s, ctx.content, a.id, ctx.events, p => newId(ctx, p)) },
   'gig.decline': (ctx, a) => { ctx.s.gigOffers = (ctx.s.gigOffers ?? []).filter(o => o.id !== a.id) },

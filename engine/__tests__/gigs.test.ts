@@ -59,3 +59,30 @@ describe('gigs', () => {
     expect(stiffed).toBeGreaterThan(0)
   })
 })
+
+import { buildCharacter, suggestedBuild, validateCharacter } from '../chargen'
+import { ROLES } from '../roles'
+describe('character creation and lifepath', () => {
+  it('every role has a valid suggested build', () => {
+    for (const r of ROLES) {
+      const c = suggestedBuild(r.id, 'X')
+      expect(validateCharacter(c), r.id).toEqual([])
+      const pc = buildCharacter(c, content)
+      expect(pc.weapons.length).toBeGreaterThan(0)
+      expect(pc.maxHp).toBeGreaterThan(20)
+    }
+  })
+  it('rejects overspent points', () => {
+    const c = suggestedBuild('solo')
+    c.stats.REF = 8; c.stats.INT = 8; c.stats.COOL = 8
+    expect(validateCharacter(c).join()).toMatch(/Stats/)
+  })
+  it('pc.create then lifepath gives a past, people and a personal thread', () => {
+    let { state: s } = run(createInitialState('c', 5), { type: 'pc.create', character: suggestedBuild('netrunner', 'Kit') }, { type: 'lifepath.roll' })
+    expect(s.pc.name).toBe('Kit')
+    expect(s.pc.lifepath).toHaveLength(8)
+    expect(s.npcs.some(n => n.attitude === 'hostile')).toBe(true)
+    expect(s.threads.some(t => t.title.startsWith('Personal:'))).toBe(true)
+    expect(() => run(s, { type: 'lifepath.roll' })).toThrow()
+  })
+})

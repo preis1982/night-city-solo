@@ -94,7 +94,8 @@ async function jsonCall<T>(system: string, user: string, format: Record<string, 
 }
 
 export async function generateWorld(pc: PlayerCharacter, pitch: string): Promise<{ world: WorldInput, warnings: string[], dead: string[] }> {
-  const who = `The player character: ${pc.name}, a ${pc.role}.`
+  const past = pc.lifepath?.length ? ` Their past: ${pc.lifepath.map(e => `${e.label.toLowerCase()}: ${e.text}`).join('; ')}. Weave one or two of these people or the goal into the plot or a side thread (use the same names; don't add them as new NPCs).` : ''
+  const who = `The player character: ${pc.name}, a ${pc.role}.${past}`
   const s1 = await jsonCall<Step1>(
     `You are a game master designing a new solo campaign. ${STYLE}
 Create the cast and map. Do NOT include the player character in the npcs list. Everyone in the npcs list is alive and can be met (mention dead people only in the premise or secrets). Exactly one big bad (an npc with plotRole "big-bad", or a faction) who stays mostly in the shadows. Include 1-2 "key" npcs who drive the plot, and 1-2 "contact" npcs who give work (a fixer is a good choice). Most npcs should belong to a faction or a location.

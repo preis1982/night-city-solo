@@ -33,6 +33,7 @@ const view = ref<'play' | 'journal' | 'world'>('play')
 const showNew = ref(false)
 const newPitch = ref('')
 const buildWorld = ref(true)
+const makeCharacter = ref(true)
 const building = ref('')
 const reveal = ref<{ id: string, name: string, pitch: string, premise: string, opening: string, threads: string[], people: string[] } | null>(null)
 const worldRef = ref<{ load: () => Promise<void> } | null>(null)
@@ -93,6 +94,13 @@ async function create() {
   const pitch = newPitch.value.trim()
   error.value = ''
   const c = await $fetch<{ id: string }>('/api/campaigns', { method: 'POST', body: { name } })
+  if (makeCharacter.value) {
+    // the creator builds the character first, then the world around them
+    showNew.value = false
+    newCampaign.value = ''
+    newPitch.value = ''
+    return navigateTo({ path: '/create', query: { campaign: c.id, world: buildWorld.value ? '1' : '0', pitch } })
+  }
   if (buildWorld.value) {
     const ok = await generate(c.id, name, pitch)
     if (!ok) return
@@ -418,6 +426,7 @@ onMounted(async () => {
           <h2>New campaign</h2>
           <input v-model="newCampaign" placeholder="campaign name" @keyup.enter="create">
           <textarea v-model="newPitch" rows="3" placeholder="optional pitch for the GM: themes, tone, a hook (e.g. 'a missing courier, a stolen prototype implant, noir')" />
+          <label class="small"><input v-model="makeCharacter" type="checkbox"> make my own character (role, stats, skills, lifepath); otherwise you play Nyx</label>
           <label class="small"><input v-model="buildWorld" type="checkbox"> GM builds the world (plot, big bad, side threads, people, places), ~1–2 min</label>
           <div class="row"><button class="primary" :disabled="!newCampaign.trim()" @click="create">Create</button><button @click="showNew = false">Cancel</button></div>
         </template>
@@ -437,7 +446,7 @@ onMounted(async () => {
     <main v-else-if="state" class="grid">
       <!-- left: character + scene + manual tools -->
       <section class="stack col-left">
-        <CharacterPanel :pc="state.pc" :busy="busy" @act="act($event)" />
+        <CharacterPanel :pc="state.pc" :busy="busy" :campaign="currentId ?? ''" @act="act($event)" />
         <CollapsiblePanel id="scene" title="Scene">
           <template #summary>
             <span v-if="state.scene" class="sumtext">#{{ state.scene.no }} {{ state.scene.title }}</span>

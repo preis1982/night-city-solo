@@ -3,7 +3,7 @@ import type { Action } from '~~/engine/dispatch'
 import { STATS, type PlayerCharacter } from '~~/engine/types'
 import { rankCost, ROLES, skillCost } from '~~/engine/roles'
 
-const props = defineProps<{ pc: PlayerCharacter, busy: boolean }>()
+const props = defineProps<{ pc: PlayerCharacter, busy: boolean, campaign?: string }>()
 const emit = defineEmits<{ act: [Action] }>()
 
 const editing = ref(false)
@@ -62,6 +62,7 @@ const inventory = computed(() => [...(props.pc.inventory ?? [])].sort((a, b) => 
     </template>
     <template #actions>
       <button v-if="!editing" class="mini" @click="startEdit">edit</button>
+      <NuxtLink v-if="!editing && campaign" class="mini newpc" :to="{ path: '/create', query: { campaign } }" title="make a new character for this campaign (replaces this one)">new</NuxtLink>
     </template>
 
     <template v-if="!editing">
@@ -224,4 +225,6 @@ const inventory = computed(() => [...(props.pc.inventory ?? [])].sort((a, b) => 
 details summary { cursor: pointer; margin-bottom: 4px; }
 .implant { margin-right: 6px; } .implant .x { border: 0; background: none; padding: 0 3px; color: var(--faint); font-size: 11px; } .implant .x:hover { color: var(--danger); }
 .warnline { color: var(--warn); }
+.newpc { font-size: 12px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 4px; color: var(--dim); text-decoration: none; }
+.newpc:hover { color: var(--accent); border-color: var(--accent); }
 </style>

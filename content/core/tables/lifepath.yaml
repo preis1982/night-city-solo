@@ -1,0 +1,168 @@
+# Original lifepath tables for this app (CC-BY-SA 4.0). Rolled once when a character is made; results become backstory, people and a personal thread.
+tables:
+  - id: lifepath.origin
+    name: "Lifepath: Where You Grew Up"
+    category: lifepath
+    roll: d10
+    entries:
+      - { range: 1, text: "a stacked megabuilding where the elevators stopped working before you were born" }
+      - { range: 2, text: "a nomad convoy that never stayed anywhere longer than a week" }
+      - { range: 3, text: "a corp housing block with curfews and loyalty classes" }
+      - { range: 4, text: "the combat zone, in a gang-run squat" }
+      - { range: 5, text: "a fishing town that drowned when the seawall failed" }
+      - { range: 6, text: "a religious commune that cut itself off from the Net" }
+      - { range: 7, text: "the back rooms of a family-run noodle bar" }
+      - { range: 8, text: "a series of foster placements, none of them kind" }
+      - { range: 9, text: "a rich enclave you were thrown out of" }
+      - { range: 10, text: "a refugee camp on the edge of the city that became permanent" }
+  - id: lifepath.family
+    name: "Lifepath: Family"
+    category: lifepath
+    roll: d10
+    entries:
+      - { range: [1, 2], text: "your family is alive and still talks to you, mostly" }
+      - { range: 3, text: "your family is gone: a corp 'accident' nobody investigated" }
+      - { range: 4, text: "your family disowned you over something you did" }
+      - { range: 5, text: "a sibling is in deep trouble and keeps calling for money" }
+      - { range: 6, text: "a parent works for the kind of people you fight" }
+      - { range: 7, text: "your family vanished one night and nobody will say where" }
+      - { range: 8, text: "you were raised by a gang that still considers you theirs" }
+      - { range: 9, text: "your family is in debt to someone dangerous, and the debt passes to you" }
+      - { range: 10, text: "you never knew your family; someone pays your rent anonymously" }
+  - id: lifepath.personality
+    name: "Lifepath: How People See You"
+    category: lifepath
+    roll: d10
+    entries:
+      - { range: 1, text: "quiet and watchful" }
+      - { range: 2, text: "loud, funny, impossible to ignore" }
+      - { range: 3, text: "cold and precise" }
+      - { range: 4, text: "warm, but it's hard to get close" }
+      - { range: 5, text: "reckless, always first through the door" }
+      - { range: 6, text: "polite in a way that scares people" }
+      - { range: 7, text: "a romantic who believes things can get better" }
+      - { range: 8, text: "cynical about everything except your friends" }
+      - { range: 9, text: "obsessive about doing the job right" }
+      - { range: 10, text: "restless, always planning the next move" }
+  - id: lifepath.value
+    name: "Lifepath: What You Value Most"
+    category: lifepath
+    roll: d10
+    entries:
+      - { range: [1, 2], text: "loyalty: you never sell out a friend" }
+      - { range: 3, text: "money: everything else is a story people tell" }
+      - { range: 4, text: "freedom: nobody owns you" }
+      - { range: 5, text: "your word: once given, kept" }
+      - { range: 6, text: "knowledge: secrets are the real currency" }
+      - { range: 7, text: "revenge: some debts are paid in blood" }
+      - { range: 8, text: "family, the one you were born into or the one you chose" }
+      - { range: 9, text: "fame: you want the city to know your name" }
+      - { range: 10, text: "survival, whatever it costs" }
+  - id: lifepath.friend
+    name: "Lifepath: A Friend"
+    category: lifepath
+    roll: d10
+    entries:
+      - { range: 1, text: "a ripperdoc who patches you up at cost" }
+      - { range: 2, text: "a bartender who hears everything" }
+      - { range: 3, text: "a netrunner you grew up with" }
+      - { range: 4, text: "a beat cop who looks the other way for you" }
+      - { range: 5, text: "a nomad mechanic who owes you their life" }
+      - { range: 6, text: "a fixer who gave you your first job" }
+      - { range: 7, text: "a media who wants to tell your story" }
+      - { range: 8, text: "a retired solo who trained you" }
+      - { range: 9, text: "a street kid who runs messages for you" }
+      - { range: 10, text: "a corp clerk who leaks you things" }
+  - id: lifepath.enemy
+    name: "Lifepath: An Enemy"
+    category: lifepath
+    roll: d10
+    entries:
+      - { range: 1, text: "a gang lieutenant you humiliated in public" }
+      - { range: 2, text: "an ex-partner who thinks you betrayed them" }
+      - { range: 3, text: "a corp security chief whose op you wrecked" }
+      - { range: 4, text: "a fixer you cheated, or who thinks you did" }
+      - { range: 5, text: "a cop who knows what you did and can't prove it" }
+      - { range: 6, text: "a rival edgerunner who wants your reputation" }
+      - { range: 7, text: "a ripperdoc whose bill you never paid" }
+      - { range: 8, text: "someone whose family got hurt because of you" }
+      - { range: 9, text: "a netrunner who has your real name" }
+      - { range: 10, text: "a former friend who joined the people you hate" }
+  - id: lifepath.love
+    name: "Lifepath: Love"
+    category: lifepath
+    roll: d10
+    entries:
+      - { range: [1, 3], text: "no one right now; it's simpler that way" }
+      - { range: 4, text: "a lover who died on a job you planned" }
+      - { range: 5, text: "an ex who still has your spare key" }
+      - { range: 6, text: "someone you love who doesn't know what you do" }
+      - { range: 7, text: "a lover who went corporate and stopped calling" }
+      - { range: 8, text: "someone who disappeared, and you're still looking" }
+      - { range: 9, text: "an on-and-off thing with someone dangerous" }
+      - { range: 10, text: "someone happy and safe, as long as you stay away" }
+  - id: lifepath.goal
+    name: "Lifepath: Life Goal"
+    category: lifepath
+    roll: d10
+    entries:
+      - { range: 1, text: "get even with the people who hurt your family" }
+      - { range: 2, text: "save enough to get out of the city for good" }
+      - { range: 3, text: "find out what really happened to someone you lost" }
+      - { range: 4, text: "pay off a debt before it gets passed on to someone you love" }
+      - { range: 5, text: "become a legend people still talk about in bars" }
+      - { range: 6, text: "bring down the corp that ruined your neighbourhood" }
+      - { range: 7, text: "buy back something that was taken from you" }
+      - { range: 8, text: "protect the people from where you grew up" }
+      - { range: 9, text: "find the person who sold you out" }
+      - { range: 10, text: "build something that will outlast you" }
+  - id: lifepath.first-name
+    name: "Names: First"
+    category: lifepath
+    roll: d20
+    entries:
+      - { range: 1, text: Ada } 
+      - { range: 2, text: Bram }
+      - { range: 3, text: Cass }
+      - { range: 4, text: Dmitri }
+      - { range: 5, text: Esme }
+      - { range: 6, text: Farid }
+      - { range: 7, text: Gia }
+      - { range: 8, text: Hiro }
+      - { range: 9, text: Ines }
+      - { range: 10, text: Jonah }
+      - { range: 11, text: Kemi }
+      - { range: 12, text: Luca }
+      - { range: 13, text: Mara }
+      - { range: 14, text: Nico }
+      - { range: 15, text: Oona }
+      - { range: 16, text: Pax }
+      - { range: 17, text: Rosa }
+      - { range: 18, text: Sol }
+      - { range: 19, text: Tam }
+      - { range: 20, text: Yuki }
+  - id: lifepath.last-name
+    name: "Names: Last or Handle"
+    category: lifepath
+    roll: d20
+    entries:
+      - { range: 1, text: Okafor }
+      - { range: 2, text: Brandt }
+      - { range: 3, text: Ivers }
+      - { range: 4, text: Moreau }
+      - { range: 5, text: Tanaka }
+      - { range: 6, text: Quill }
+      - { range: 7, text: Varga }
+      - { range: 8, text: Delacroix }
+      - { range: 9, text: '"Static"' }
+      - { range: 10, text: '"Wrench"' }
+      - { range: 11, text: Nakamura }
+      - { range: 12, text: Sousa }
+      - { range: 13, text: '"Ghost"' }
+      - { range: 14, text: Halloran }
+      - { range: 15, text: Petrov }
+      - { range: 16, text: '"Saint"' }
+      - { range: 17, text: Abara }
+      - { range: 18, text: Lindqvist }
+      - { range: 19, text: '"Rook"' }
+      - { range: 20, text: Castillo }

@@ -232,6 +232,8 @@ export interface PlayerCharacter {
   ip?: number
   humanity?: number
   cyberware?: { id: string, itemId?: string, name: string }[]
+  /** rolled at creation: where they come from, who they love and hate, what they want */
+  lifepath?: { label: string, text: string }[]
   /** street reputation 0-10: unlocks riskier, better-paid gigs */
   rep?: number
   /** drugs in the system: bonus to some skills during one scene ("*" = every check) */
@@ -395,6 +397,8 @@ export type GameEvent =
   | { type: 'LocationNoted', id: string, name: string, note: string }
   | { type: 'SafehouseSet', id: string, name: string, safe: boolean }
   | { type: 'VendorSet', id: string, name: string, vendor: VendorType | null }
+  | { type: 'CharacterCreated', name: string, role: string }
+  | { type: 'LifepathRolled', entries: { label: string, text: string }[], people: string[], goal: string }
   | { type: 'GigsPosted', offers: { id: string, title: string, pay: number, risk: number }[] }
   | { type: 'GigAccepted', id: string, title: string, pay: number, deadline: string }
   | { type: 'GigStiffed', id: string, title: string, client: string, owed: number }
