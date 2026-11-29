@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { ActionSchema } from '~~/engine/dispatch'
+import { ActionSchema, type Action } from '~~/engine/dispatch'
 import { inventoryIntents, pathIntent, situationTables, stealthIntents, tableIntents, workIntent } from '~~/engine/intents'
 
 const Body = z.object({
@@ -23,11 +23,19 @@ export default defineEventHandler(async (event) => {
   const content = useContent()
 
   startSession(id) // no-op if one is already open
-  const memory = memoryContext(id)
   const before = getCampaign(id).state
   const startTurn = before.turn
+  startProgress(id, startTurn)
+  try { return await runTurn(id, text, narrate, chosen, content, startTurn) }
+  catch (e: any) { finishProgress(id, e?.statusMessage ?? e?.message ?? 'error'); throw e }
+  finally { finishProgress(id) }
+})
+
+async function runTurn(id: string, text: string, narrate: boolean, chosen: Action[] | undefined, content: ReturnType<typeof useContent>, startTurn: number) {
+  const memory = memoryContext(id)
   let state = applyAction(id, { type: 'player.act', text }).state
 
+  setProgress(id, 'reading', chosen?.length ? 'getting your move ready' : 'the GM is reading what you did and deciding what to roll')
   const plan = chosen?.length
     ? { assessment: 'chosen from the menu', actions: chosen, dropped: [] as string[], ms: 0, context: undefined }
     : await planTurn(state, content, getLog(id, Math.max(0, state.turn - 8)), text, memory)
@@ -81,12 +89,14 @@ export default defineEventHandler(async (event) => {
   const failed: string[] = [...plan.dropped]
   // "I want to sneak in and…": the GM plans the infiltration (LLM) before anything else happens
   if ('infiltrate' in plan && plan.infiltrate && !state.combat && state.stealth?.status !== 'active') {
+    setProgress(id, 'planning', 'the GM is planning the infiltration')
     try { state = (await startInfiltration(id, plan.infiltrate)).state }
     catch (e: any) { failed.push(`infiltration: ${e?.statusMessage ?? e.message}`) }
   }
   // a fight is about to happen in a scene without a map: sketch one first so positions are real (non-fatal)
   const FIGHTY = new Set(['combat.start', 'combat.attack', 'npc.spawn'])
   if (state.scene && !state.scene.map && plan.actions.some(a => FIGHTY.has(a.type))) {
+    setProgress(id, 'map', 'the GM is sketching the map')
     try { state = (await drawSceneMap(id)).state }
     catch (e: any) { failed.push(`map: ${e?.statusMessage ?? e.message}`) }
   }
@@ -95,6 +105,7 @@ export default defineEventHandler(async (event) => {
   const SELF_ADVANCING = new Set(['combat.reload', 'heal.patch', 'heal.stabilize', 'heal.treat', 'heal.npc', 'item.use'])
   let usedCombatTurn = false
   for (const action of plan.actions) {
+    setProgress(id, 'rolling', describeAction(action, content))
     try {
       // opening fire outside a fight starts one first
       if (TURN_ACTIONS.has(action.type) && !state.combat) {
@@ -111,6 +122,7 @@ export default defineEventHandler(async (event) => {
   const arrived = getLog(id, startTurn + 1).flatMap(t => t.events).find(e => e.type === 'LocationEntered' && e.firstVisit) as { name: string } | undefined
   if (arrived && !state.combat && !plan.actions.some(a => a.type === 'table.roll')) {
     for (const a of situationTables(content, 'arrive', `first time at ${arrived.name}: what's going on here`)) {
+      setProgress(id, 'rolling', describeAction(a, content))
       try { state = applyAction(id, a).state }
       catch (e: any) { failed.push(`table: ${e?.statusMessage ?? e.message}`) }
     }
@@ -124,6 +136,7 @@ export default defineEventHandler(async (event) => {
   let narration: { text: string, ms?: number } | null = null
   if (narrate) {
     const log = getLog(id, Math.max(0, state.turn - 14))
+    setProgress(id, 'narrating', 'the narrator is writing the scene')
     const built = buildNarratorContext(state, log, undefined, startTurn, memory)
     const out = await ollamaChat(built.messages)
     recordContext(id, built.report, out)
@@ -132,6 +145,7 @@ export default defineEventHandler(async (event) => {
 
     // continuity: record who was met, where we went, thread progress… (never fatal)
     if (state.world || state.locations.length) {
+      setProgress(id, 'recording', 'recording what changed (people, places, threads)')
       try {
         const turnEvents = getLog(id, startTurn + 1).flatMap(t => t.events)
         const kept = await bookkeep(state, turnEvents, cleanNarration(out.text))
@@ -157,4 +171,4 @@ export default defineEventHandler(async (event) => {
     gm: { assessment: plan.assessment, rolled: plan.actions.length, failed, planMs: plan.ms },
     narration,
   }
-})
+}

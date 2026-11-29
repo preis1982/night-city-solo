@@ -267,14 +267,18 @@ async function narrateLatest(text?: string) {
   if (!currentId.value) return
   narrating.value = true
   error.value = ''
+  startPolling()
   try {
-    const r = await $fetch<{ turn: number, text: string }>(`/api/campaigns/${currentId.value}/narrate`, { method: 'POST', body: { playerText: text } })
+    const r = await $fetch<{ turn: number, text: string }>(`/api/campaigns/${currentId.value}/narrate`, { method: 'POST', body: { playerText: text }, timeout: 600_000 })
     const entry = log.value.findLast(l => l.turn === r.turn)
     entry?.narration.push(r.text)
     scrollDown()
   }
-  catch (e: any) { error.value = `Narrator: ${e?.data?.statusMessage ?? e.message}` }
-  finally { narrating.value = false }
+  catch (e: any) {
+    if (!e?.status && !e?.statusCode && currentId.value) { await open(currentId.value) } // dropped connection: reload what's there
+    else error.value = `Narrator: ${e?.data?.statusMessage ?? e.message}`
+  }
+  finally { narrating.value = false; if (!thinking.value) stopPolling() }
 }
 
 async function undo() {
@@ -303,6 +307,46 @@ async function menuTurn(choice: { text: string, actions?: Action[] }) {
 }
 const cyberware = computed(() => Object.fromEntries((content.value?.npcs ?? []).map(n => [n.id, n.cyberware])))
 
+// ---- live status: what the server is doing, and recovery when a phone drops the request ----
+interface Progress { run: number, stage: string, detail: string, steps: string[], startedAt: number, at: number, doneAt?: number, error?: string, fromTurn: number }
+const progress = ref<Progress | null>(null)
+const now = ref(Date.now())
+let poll: ReturnType<typeof setInterval> | null = null
+let pending: AbortController | null = null
+let sentAt = 0
+const elapsed = computed(() => (progress.value ? Math.max(0, Math.round(((progress.value.doneAt ?? now.value) - progress.value.startedAt) / 1000)) : Math.round((now.value - sentAt) / 1000)))
+async function checkProgress() {
+  const id = currentId.value
+  if (!id) return
+  const r = await $fetch<{ progress: Progress | null }>(`/api/campaigns/${id}/progress`).catch(() => null)
+  if (!r || currentId.value !== id) return
+  // only this turn's run (not an older one)
+  if (r.progress && r.progress.startedAt >= sentAt - 3000) progress.value = r.progress
+  // the server finished but our request never came back (phone slept, Wi-Fi blinked): pick the result up ourselves
+  if (pending && progress.value?.doneAt && Date.now() - progress.value.doneAt > 4000) await recover()
+}
+function startPolling() {
+  stopPolling()
+  sentAt = Date.now()
+  progress.value = null
+  poll = setInterval(() => { now.value = Date.now(); void checkProgress() }, 1200)
+}
+function stopPolling() { if (poll) clearInterval(poll); poll = null }
+async function recover() {
+  pending?.abort()
+  pending = null
+  const failed = progress.value?.error
+  if (currentId.value) await open(currentId.value)
+  thinking.value = false
+  narrating.value = false
+  stopPolling()
+  if (failed) error.value = `GM: ${failed}`
+}
+onMounted(() => {
+  // coming back to the tab/app while a turn was running: check straight away
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && (thinking.value || narrating.value)) void checkProgress() })
+})
+
 async function gmTurn(chosen?: Action[]) {
   const text = playerText.value.trim()
   if (!text || !currentId.value || thinking.value) return
@@ -310,12 +354,17 @@ async function gmTurn(chosen?: Action[]) {
   thinking.value = true
   error.value = ''
   gmNote.value = null
+  startPolling()
+  const req = new AbortController()
+  pending = req
   // show the player's line immediately
   log.value.push({ turn: -1, sceneNo: null, action: { type: 'player.act' }, events: [{ type: 'PlayerActed', text }], narration: [] })
   scrollDown()
   try {
     const r = await $fetch<{ state: GameState, entries: LogEntry[], gm: { assessment: string, failed: string[], planMs?: number }, narration: { text: string } | null }>(
-      `/api/campaigns/${currentId.value}/turn`, { method: 'POST', body: { text, actions: chosen } })
+      `/api/campaigns/${currentId.value}/turn`, { method: 'POST', body: { text, actions: chosen }, signal: req.signal, timeout: 600_000 })
+    if (pending !== req) return // already recovered from the progress poll
+    pending = null
     log.value = log.value.filter(l => l.turn !== -1)
     log.value.push(...r.entries)
     state.value = r.state
@@ -326,11 +375,24 @@ async function gmTurn(chosen?: Action[]) {
     scrollDown()
   }
   catch (e: any) {
+    if (pending !== req) return // aborted by recovery
+    // no answer at all (connection dropped): the turn may still be running on the server; wait for it and pick it up
+    if (!e?.status && !e?.statusCode) {
+      error.value = ''
+      for (let i = 0; i < 300 && pending === req; i++) {
+        await new Promise(r => setTimeout(r, 2000))
+        await checkProgress()
+        if (progress.value?.doneAt) { await recover(); return }
+      }
+    }
+    pending = null
     log.value = log.value.filter(l => l.turn !== -1)
     playerText.value = text
     error.value = `GM: ${e?.data?.statusMessage ?? e.message}`
   }
-  finally { thinking.value = false }
+  finally {
+    if (pending === req || pending === null) { thinking.value = false; stopPolling() }
+  }
 }
 
 /** Undo everything since (and including) your last action. */
@@ -589,8 +651,10 @@ onMounted(async () => {
             </RollCard>
             <p v-for="(n, i) in entry.narration" :key="'n' + i" class="narration">{{ n }}</p>
           </div>
-          <div v-if="thinking" class="dim narration pulse">the GM is rolling, the city is listening…</div>
-          <div v-else-if="narrating" class="dim narration pulse">the city whispers…</div>
+        </div>
+        <div v-if="thinking || narrating" class="livestatus">
+          <div v-for="(st, i) in (progress?.steps ?? []).slice(-2)" :key="i" class="done">✓ {{ st }}</div>
+          <div class="now pulse">{{ progress?.detail ?? (thinking ? 'sending your move to the GM…' : 'the narrator is writing…') }}<span class="secs">{{ elapsed }}s</span></div>
         </div>
         <div v-if="gmNote && !thinking" class="gmnote small">
           <span class="dim">GM:</span> {{ gmNote.assessment }}
@@ -649,6 +713,10 @@ onMounted(async () => {
 
     <main v-else class="empty dim">Create or pick a campaign to jack in.</main>
 
+    <!-- phones: what the GM is doing, on any tab -->
+    <div v-if="(thinking || narrating) && mtab !== 'story'" class="livepill mobileonly" @click="mtab = 'story'; scrollTop()">
+      <span class="pulse">{{ progress?.detail ?? 'the GM is working…' }}</span> <span class="secs">{{ elapsed }}s</span>
+    </div>
     <!-- phones: one thing at a time -->
     <nav v-if="state && view === 'play'" class="mtabs mobileonly">
       <button v-for="t in MTABS" :key="t.id" :class="{ on: mtab === t.id, alert: t.id === 'scene' && ['combat', 'dying', 'netrun'].includes(mode.id) || (t.id === 'scene' && mode.id.startsWith('stealth')) }" @click="mtab = t.id; scrollTop()">
@@ -772,6 +840,12 @@ onMounted(async () => {
   .narration { margin-left: 0; font-size: 16px; }
   .gmnote { font-size: 12px; }
 }
+.livestatus { padding: 6px 2px; border-top: 1px solid var(--line); font-size: 13px; display: flex; flex-direction: column; gap: 2px; }
+.livestatus .done, .livestatus .now { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.livestatus .done { color: var(--faint); font-size: 12px; }
+.livestatus .now { color: var(--info); }
+.livestatus .secs, .livepill .secs { color: var(--faint); margin-left: 8px; font-size: 11px; }
+.livepill { padding: 6px 12px; font-size: 12px; color: var(--info); background: var(--panel); border-top: 1px solid var(--line); cursor: pointer; }
 .clocktime { font-size: 12px; color: var(--dim); white-space: nowrap; }
 .heat { display: flex; gap: 8px; font-size: 12px; color: var(--warn); white-space: nowrap; }
 .heat .hot { color: var(--danger); font-weight: 700; }
