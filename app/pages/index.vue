@@ -421,12 +421,11 @@ onMounted(async () => {
       <div v-if="heatList.length" class="heat" :title="'Heat: who is looking for you. Lie low (rest) to cool it; a safehouse cools it faster.'">
         <span v-for="h in heatList" :key="h.who" :class="{ hot: h.value >= 7 }">🔥 {{ h.name }} {{ h.value }}</span>
       </div>
-      <AppNav />
       <div class="status" :class="health?.ollama.ok ? 'ok' : 'bad'" :title="health?.ollama.error ?? health?.ollama.url">
         ● {{ health?.ollama.model ?? 'ollama' }}
       </div>
-      <div class="mobileonly small dim credit">Oracle tables: <a href="https://inflatablestudios.itch.io/one-page-solo-engine" target="_blank">One Page Solo Engine</a> by Karl Hendricks, CC-BY-SA 4.0 (domains renamed).</div>
       </div>
+      <AppNav class="hdrnav" />
     </header>
     <div v-if="state?.pc.dead" class="flatline">
       <div><b>{{ state.pc.name }}</b> is dead{{ state.pc.killedBy ? `, killed by ${state.pc.killedBy}` : '' }}. The city doesn't stop: the threads, the people and the factions are all still out there.</div>
@@ -656,11 +655,7 @@ onMounted(async () => {
         <span class="ic">{{ t.icon }}</span><span>{{ t.label }}</span>
       </button>
     </nav>
-
-    <footer class="dim small" :class="{ desktoponly: !!state && view === 'play' }">
-
-      Oracle tables: <a href="https://inflatablestudios.itch.io/one-page-solo-engine" target="_blank">One Page Solo Engine</a> by Karl Hendricks, CC-BY-SA 4.0 (domains renamed).
-    </footer>
+    <AppFooter />
   </div>
 </template>
 
@@ -743,7 +738,10 @@ onMounted(async () => {
   .mobileonly { display: revert; }
   .desktoponly { display: none !important; }
   .app { height: 100dvh; }
-  .top { gap: 8px; padding: 8px 10px; flex-wrap: nowrap; position: relative; }
+  .top { gap: 6px 8px; padding: 8px 10px; flex-wrap: wrap; position: relative; }
+  .top h1 { flex: 1; }
+  .hdrnav { order: 10; width: 100%; }
+  .hdrnav :deep(a) { flex: 1; text-align: center; padding: 3px 6px; }
   .top h1 { font-size: 14px; white-space: nowrap; }
   .top .modebadge { font-size: 11px; padding: 2px 6px; }
   .burger { padding: 4px 10px; font-size: 16px; }
@@ -811,6 +809,4 @@ onMounted(async () => {
 .event.NpcSpawned { color: var(--red); }
 .small { font-size: 12px; }
 .empty { display: grid; place-items: center; flex: 1; }
-footer { padding: 6px 16px; border-top: 1px solid var(--line); }
-footer a { color: var(--dim); }
 </style>

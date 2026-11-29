@@ -158,12 +158,13 @@ async function finish() {
         <NuxtLink v-if="error" to="/" class="small">◂ back to the game</NuxtLink>
       </section>
     </main>
+    <AppFooter />
   </div>
 </template>
 
 <style scoped>
-.cc { min-height: 100vh; }
-.top { display: flex; align-items: center; gap: 16px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.cc { min-height: 100vh; display: flex; flex-direction: column; }
+.top { display: flex; align-items: center; gap: 16px; padding: 10px 16px; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; background: var(--bg); }
 .top h1 { font-size: 16px; margin-right: auto; }
 .neon { color: var(--accent); }
 .grid { display: grid; grid-template-columns: minmax(320px, 1fr) 2fr; gap: 12px; padding: 12px; align-items: start; }

@@ -215,6 +215,7 @@ function jump(id: string) {
         </table>
       </section>
     </main>
+    <AppFooter />
   </div>
 </template>
 

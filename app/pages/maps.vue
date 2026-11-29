@@ -73,12 +73,13 @@ const onDraw = (mode: string) => (mode === 'reseed' ? reshuffle() : generate())
         </section>
       </template>
     </main>
+    <AppFooter />
   </div>
 </template>
 
 <style scoped>
 .lab { min-height: 100vh; display: flex; flex-direction: column; }
-.top { display: flex; align-items: center; gap: 16px; padding: 10px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.top { display: flex; align-items: center; gap: 16px; padding: 10px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; position: sticky; top: 0; z-index: 5; background: var(--bg); }
 .top h1 { font-size: 16px; margin-right: auto; }
 .home { color: inherit; text-decoration: none; }
 .neon { color: var(--neon); }
