@@ -157,6 +157,7 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('time.set'), time: z.enum(['morning', 'day', 'evening', 'night']) }),
   z.object({ type: z.literal('crew.hire'), template: TableId, days: z.number().int().min(1).max(14).default(1) }),
   z.object({ type: z.literal('crew.recruit'), id: z.string() }),
+  z.object({ type: z.literal('ally.meet'), template: TableId }),
   z.object({ type: z.literal('crew.dismiss'), id: z.string() }),
   z.object({ type: z.literal('netrun.start'), target: z.string().min(1).max(120), security: z.enum(['lax', 'standard', 'tight']).default('standard') }),
   z.object({ type: z.literal('netrun.act'), action: z.enum(['backdoor', 'slide', 'zap', 'eyedee', 'control', 'jackout']) }),
@@ -245,6 +246,8 @@ export function dispatch(prev: GameState, action: Action, content: ContentRegist
       return id
     })
     clocksFromEvents(ctx.s, ctx.rng, ctx.events, { deadEnd: (t, why) => deadEnd(ctx, threadDeps(ctx), t, why) })
+    // people who stepped in for one fight go back to their lives
+    if (!s.combat) for (const n of s.npcs) if (n.tempAlly) { n.tempAlly = false; n.ally = false }
     // hired crew leave when the contract runs out (not mid-fight); the dead are gone
     for (const c of [...(s.crew ?? [])]) {
       const n = s.npcs.find(x => x.id === c.npcId)
@@ -331,7 +334,7 @@ function spawnNpcs(ctx: Ctx, template: string, count: number, reason?: string, n
   let hp = tpl.hp
   if (scale) {
     const sc = scaleEncounter(ctx.s, ctx.content, tpl.tier, count)
-    if (sc.count < count || sc.hpFactor < 1) ctx.events.push({ type: 'EncounterScaled', template: tpl.name, from: count, to: sc.count, hpFactor: sc.hpFactor, strength: Math.round(sc.strength * 100) / 100 })
+    if (sc.count !== count || sc.hpFactor < 1) ctx.events.push({ type: 'EncounterScaled', template: tpl.name, from: count, to: sc.count, hpFactor: sc.hpFactor, strength: Math.round(sc.strength * 100) / 100 })
     count = sc.count
     hp = Math.max(1, Math.round(tpl.hp * sc.hpFactor))
   }
@@ -743,7 +746,7 @@ const handlers: Handlers = {
   'location.enter': (ctx, a) => {
     if (!findLocation(ctx.s, a.id)) throw new ActionError(`No location ${a.id}`)
     const moved = ctx.s.locationId !== a.id
-    if (moved) travelCost(ctx.s, a.id, ctx.events)
+    if (moved) travelCost(ctx.s, a.id, ctx.events, ctx.content)
     enterLocation(ctx, a.id)
     if (moved) { mapForArrival(ctx, a.id); arrivedAt(ctx, threadDeps(ctx), a.id) }
   },
@@ -920,20 +923,43 @@ const handlers: Handlers = {
     if (ctx.s.combat) throw new ActionError('Not in the middle of a fight')
     if ((ctx.s.crew ?? []).length >= MAX_CREW) throw new ActionError(`A crew of ${MAX_CREW} is all you can keep track of`)
     const t = ctx.content.npc(a.template)
-    if (!t || !HIRE_RATE[t.tier]) throw new ActionError(`Nobody like that is for hire`)
-    if (t.behavior.includes('machine') || t.tier === 'boss') throw new ActionError(`${t.name} isn't for hire`)
+    if (!t || (!HIRE_RATE[t.tier] && !t.ally)) throw new ActionError(`Nobody like that is for hire`)
+    if (t.behavior.includes('machine') || (t.tier === 'boss' && !t.ally)) throw new ActionError(`${t.name} isn't for hire`)
+    if (t.ally && t.ally.rate === 0) throw new ActionError(`${t.name} won't work for money: meet them and win them over`)
+    if (t.ally && (ctx.s.pc.rep ?? 0) < t.ally.minRep) throw new ActionError(`${t.name} only takes calls from people with street rep ${t.ally.minRep}+ (you have ${ctx.s.pc.rep ?? 0})`)
     const days = a.days ?? 1
-    const fee = HIRE_RATE[t.tier]! * days
+    const fee = (t.ally ? t.ally.rate : HIRE_RATE[t.tier]!) * days
     if ((ctx.s.pc.eddies ?? 0) < fee) throw new ActionError(`${t.name} costs ${fee}eb for ${days} day${days > 1 ? 's' : ''}; you have ${ctx.s.pc.eddies ?? 0}eb`)
     changeMoney(econCtx(ctx), -fee, `hired ${t.name} for ${days} day${days > 1 ? 's' : ''}`)
-    const [n] = spawnNpcs(ctx, a.template, 1, 'hired', `${t.name} (hired)`)
+    // a named ally is one person: reuse them if you've met before
+    const known = t.ally ? ctx.s.npcs.find(x => x.templateId === t.id && x.status !== 'dead') : undefined
+    if (known && (ctx.s.crew ?? []).some(c => c.npcId === known.id)) throw new ActionError(`${t.name} is already with you`)
+    const [n] = known ? [known] : spawnNpcs(ctx, a.template, 1, 'hired', t.ally ? t.name : `${t.name} (hired)`)
+    if (known) { known.status = 'active'; if ((known.hp ?? 1) < 1) known.hp = known.maxHp }
     n!.hostile = false
     n!.ally = true
     n!.known = true
     n!.attitude = 'friendly'
     const until = addDays(ctx.s.date, days)
-    ;(ctx.s.crew ??= []).push({ npcId: n!.id, until, feePerDay: HIRE_RATE[t.tier] })
+    ;(ctx.s.crew ??= []).push({ npcId: n!.id, until, feePerDay: t.ally ? t.ally.rate : HIRE_RATE[t.tier] })
     ctx.events.push({ type: 'CrewJoined', id: n!.id, name: n!.name, until, fee })
+  },
+  /** Look someone up (an ally who won't take money): they're around here now; win them over, then recruit them. */
+  'ally.meet': (ctx, a) => {
+    const t = ctx.content.npc(a.template)
+    if (!t?.ally) throw new ActionError('No such ally')
+    if ((ctx.s.pc.rep ?? 0) < t.ally.minRep) throw new ActionError(`${t.name} doesn't know who you are yet (street rep ${t.ally.minRep}+)`)
+    let n = ctx.s.npcs.find(x => x.templateId === t.id && x.status !== 'dead')
+    if (!n) {
+      ;[n] = spawnNpcs(ctx, t.id, 1, 'met', t.name)
+      n!.hostile = false
+      n!.attitude = 'neutral'
+    }
+    n!.known = true
+    n!.description = `${t.description ?? ''} ${t.ally.personality ? `(${t.ally.personality})` : ''} Wants: ${t.ally.wants ?? 'a fair deal'}.`.trim()
+    if (ctx.s.locationId) n!.locationId = ctx.s.locationId
+    n!.lastSeenScene = ctx.s.scene?.no
+    ctx.events.push({ type: 'AllyMet', id: n!.id, name: n!.name, where: ctx.s.locations.find(l => l.id === ctx.s.locationId)?.name })
   },
   'crew.recruit': (ctx, a) => {
     const n = findNpc(ctx, a.id)

@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { PERK_LABEL, type Perk } from '~~/engine/allies'
 // Reference: read every table, oracle, enemy template and item in the loaded content packs.
 interface Entry { text: string, range?: number | [number, number], rank?: string, weight?: number }
 interface Table { id: string, name: string, category: string, roll: string, description?: string, entries: Entry[], pack: string }
 interface Oracle { id: string, name: string, description?: string, dice: string, pack: string, likelihoods: { id: string, label: string, outcomes: { range: [number, number], result: string }[] }[], modifier?: { dice: string, outcomes: { range: [number, number], text: string | null }[] } }
-interface Npc { id: string, name: string, tier: string, description?: string, hp: number, armor: { head: number, body: number }, stats: Record<string, number>, skills: Record<string, number>, weapons: { name: string, damage: string, skill: string }[], cyberware: string[], behavior: string[], pack: string }
+interface Npc { id: string, name: string, tier: string, description?: string, hp: number, armor: { head: number, body: number }, stats: Record<string, number>, skills: Record<string, number>, weapons: { name: string, damage: string, skill: string }[], cyberware: string[], behavior: string[], pack: string, ally?: { rate: number, minRep: number, perk: Perk, personality: string, wants?: string } }
 interface Item { id: string, name: string, kind: string, price: number, description: string, availability: string, pack: string }
 interface Full { packs: { id: string, name: string, attribution?: string }[], tables: Table[], oracles: Oracle[], npcs: Npc[], items: Item[], errors: string[] }
 
@@ -34,7 +35,9 @@ const categories = computed(() => [...new Set((data.value?.tables ?? []).map(t =
 const tables = computed(() => (data.value?.tables ?? [])
   .filter(t => (!category.value || t.category === category.value) && match(t.name, t.id, t.category, ...t.entries.map(e => e.text)))
   .sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name)))
-const npcs = computed(() => (data.value?.npcs ?? []).filter(n => match(n.name, n.tier, n.description)))
+const npcs = computed(() => (data.value?.npcs ?? []).filter(n => match(n.name, n.tier, n.description, n.ally?.perk)))
+const people = ref<'allies' | 'enemies'>('allies')
+const shownPeople = computed(() => npcs.value.filter(n => (people.value === 'allies') === !!n.ally))
 const items = computed(() => (data.value?.items ?? []).filter(i => match(i.name, i.kind, i.description)).sort((a, b) => a.kind.localeCompare(b.kind) || a.price - b.price))
 const tableName = (id: string) => data.value?.tables.find(t => t.id === id)?.name ?? id
 const npcName = (id: string) => data.value?.npcs.find(n => n.id === id)?.name ?? id
@@ -78,7 +81,7 @@ function jump(id: string) {
       <h1><span class="neon">NIGHT CITY</span> SOLO · compendium</h1>
       <AppNav />
       <nav class="row tabs">
-        <button v-for="t in ['tables', 'oracles', 'enemies', 'items', 'import', 'rules'] as const" :key="t" :class="{ on: tab === t }" @click="tab = t">{{ t }}</button>
+        <button v-for="t in ['tables', 'oracles', 'enemies', 'items', 'import', 'rules'] as const" :key="t" :class="{ on: tab === t }" @click="tab = t">{{ t === 'enemies' ? 'people' : t }}</button>
       </nav>
       <input v-model="q" placeholder="search names and entries…" style="width: min(320px, 40vw)">
     </header>
@@ -142,9 +145,20 @@ function jump(id: string) {
       </section>
 
       <!-- enemies -->
-      <section v-else-if="tab === 'enemies'" class="list cards">
-        <article v-for="n in npcs" :key="n.id" class="panel tbl">
+      <section v-else-if="tab === 'enemies'" class="list wide">
+        <nav class="row">
+          <button :class="{ on: people === 'allies' }" @click="people = 'allies'">Allies <span class="dim">{{ npcs.filter(n => n.ally).length }}</span></button>
+          <button :class="{ on: people === 'enemies' }" @click="people = 'enemies'">Enemies <span class="dim">{{ npcs.filter(n => !n.ally).length }}</span></button>
+          <span class="dim small">{{ people === 'allies' ? 'People who can join your crew (Crew panel in the game). Rates are per day; some want rep, some want more than money.' : 'Enemy templates the GM spawns. Fight templates for story NPCs are at the bottom.' }}</span>
+        </nav>
+        <div class="cards">
+        <article v-for="n in shownPeople" :key="n.id" class="panel tbl">
           <header class="line"><b>{{ n.name }}</b><span class="tier" :class="n.tier">{{ n.tier }}</span></header>
+          <div v-if="n.ally" class="small allyinfo">
+            <span class="perk">{{ n.ally.perk }}</span> {{ PERK_LABEL[n.ally.perk] }}
+            <div>{{ n.ally.rate ? `${n.ally.rate}eb/day` : 'won\'t work for money: meet them, win them over' }}{{ n.ally.minRep ? ` · needs street rep ${n.ally.minRep}` : '' }}</div>
+            <div class="dim">{{ n.ally.personality }}{{ n.ally.wants ? ` · wants ${n.ally.wants}` : '' }}</div>
+          </div>
           <p class="dim small">{{ n.description }}</p>
           <div class="small">HP <b>{{ n.hp }}</b> · SP {{ n.armor.head }}/{{ n.armor.body }}</div>
           <div class="statrow small"><span v-for="(v, k) in n.stats" :key="k">{{ k }} <b>{{ v }}</b></span></div>
@@ -153,6 +167,7 @@ function jump(id: string) {
           <div v-if="n.cyberware.length" class="small"><span class="dim">Chrome:</span> {{ n.cyberware.join(', ') }}</div>
           <div v-if="n.behavior.length" class="small dim">{{ n.behavior.join(' · ').replaceAll('_', ' ') }}</div>
         </article>
+        </div>
       </section>
 
       <!-- rules -->
@@ -206,7 +221,10 @@ function jump(id: string) {
 .credit { margin-top: 12px; line-height: 1.4; }
 .list { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .list.wide, .list.cards { grid-column: 1 / -1; }
-.list.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+.list.cards, .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
+.list.wide nav button.on { border-color: var(--accent); color: var(--accent); }
+.allyinfo { border-left: 2px solid var(--success); padding-left: 6px; }
+.perk { color: var(--success); text-transform: uppercase; font-size: 10px; letter-spacing: .05em; }
 .tbl { display: flex; flex-direction: column; gap: 6px; scroll-margin-top: 70px; }
 .line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .entries { border-collapse: collapse; width: 100%; font-size: 13px; }

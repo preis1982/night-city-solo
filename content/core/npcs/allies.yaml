@@ -1,0 +1,443 @@
+# Original allies for this app (CC-BY-SA 4.0): people who can join your crew. Tuned to help, not to carry you.
+npcs:
+- id: ally-mags
+  name: Mags Okonkwo
+  tier: mook
+  description: Ex-nomad field medic. Patches people up in car parks and asks for nothing but gas money.
+  stats:
+    INT: 7
+    REF: 6
+    DEX: 6
+    TECH: 8
+    COOL: 6
+    WILL: 6
+    LUCK: 5
+    MOVE: 6
+    BODY: 5
+    EMP: 7
+  hp: 30
+  armor:
+    head: 0
+    body: 11
+  skills:
+    First Aid: 14
+    Paramedic: 13
+    Handgun: 10
+    Evasion: 9
+    Driving: 11
+  weapons:
+  - name: Heavy Pistol
+    skill: Handgun
+    damage: 3d6
+    rof: 2
+  - name: Fists
+    skill: Brawling
+    damage: 1d6
+    rof: 2
+  cyberware: []
+  gear: []
+  behavior:
+  - uses_cover
+  ally:
+    rate: 150
+    minRep: 0
+    perk: medic
+    personality: calm, dry humour, swears in three languages
+    wants: that you never leave a wounded person behind
+- id: ally-kestrel
+  name: Kestrel
+  tier: mook
+  description: Teenage netrunner with a deck held together by tape. Fast, reckless, brilliant.
+  stats:
+    INT: 8
+    REF: 6
+    DEX: 6
+    TECH: 7
+    COOL: 5
+    WILL: 5
+    LUCK: 6
+    MOVE: 6
+    BODY: 4
+    EMP: 5
+  hp: 25
+  armor:
+    head: 0
+    body: 7
+  skills:
+    Interface: 14
+    Electronics/Security Tech: 13
+    Cryptography: 12
+    Handgun: 8
+    Evasion: 9
+  weapons:
+  - name: Light Pistol
+    skill: Handgun
+    damage: 2d6
+    rof: 2
+  - name: Fists
+    skill: Brawling
+    damage: 1d6
+    rof: 2
+  cyberware: []
+  gear: []
+  behavior:
+  - avoids_melee
+  - uses_cover
+  ally:
+    rate: 180
+    minRep: 1
+    perk: hacker
+    personality: talks too fast, never sleeps, secretly scared of the dark
+    wants: a better deck, eventually
+- id: ally-dante
+  name: Dante "Smiles" Reyes
+  tier: mook
+  description: Club promoter who can talk his way into or out of anything, usually both.
+  stats:
+    INT: 6
+    REF: 5
+    DEX: 5
+    TECH: 4
+    COOL: 8
+    WILL: 5
+    LUCK: 6
+    MOVE: 5
+    BODY: 5
+    EMP: 8
+  hp: 25
+  armor:
+    head: 0
+    body: 7
+  skills:
+    Persuasion: 15
+    Acting: 14
+    Bribery: 13
+    Conversation: 14
+    Handgun: 8
+    Evasion: 8
+  weapons:
+  - name: Light Pistol
+    skill: Handgun
+    damage: 2d6
+    rof: 2
+  - name: Fists
+    skill: Brawling
+    damage: 1d6
+    rof: 2
+  cyberware: []
+  gear: []
+  behavior:
+  - flees_when_seriously_wounded
+  ally:
+    rate: 160
+    minRep: 1
+    perk: face
+    personality: charming, vain, loyal to whoever paid last
+    wants: a cut of anything he talks you into
+- id: ally-grit
+  name: Grit
+  tier: lieutenant
+  description: Former pit fighter with plated knuckles and a quiet code. Hits like a truck.
+  stats:
+    INT: 4
+    REF: 7
+    DEX: 7
+    TECH: 3
+    COOL: 6
+    WILL: 7
+    LUCK: 4
+    MOVE: 6
+    BODY: 9
+    EMP: 4
+  hp: 45
+  armor:
+    head: 7
+    body: 11
+  skills:
+    Brawling: 15
+    Melee Weapon: 13
+    Athletics: 12
+    Intimidation: 13
+    Handgun: 10
+    Evasion: 11
+  weapons:
+  - name: Power Fists
+    skill: Brawling
+    damage: 3d6
+    rof: 1
+  - name: Heavy Pistol
+    skill: Handgun
+    damage: 3d6
+    rof: 2
+  cyberware:
+  - Power fists
+  gear: []
+  behavior:
+  - aggressive
+  - never_flees
+  ally:
+    rate: 300
+    minRep: 2
+    perk: muscle
+    personality: says ten words a day; means all of them
+    wants: respect, and never to be lied to
+- id: ally-vee
+  name: Vee Castellan
+  tier: lieutenant
+  description: Getaway driver for three crews that no longer exist. She does not talk about them.
+  stats:
+    INT: 6
+    REF: 8
+    DEX: 7
+    TECH: 6
+    COOL: 7
+    WILL: 5
+    LUCK: 5
+    MOVE: 7
+    BODY: 5
+    EMP: 5
+  hp: 35
+  armor:
+    head: 0
+    body: 11
+  skills:
+    Driving: 16
+    Pilot Air Vehicle: 12
+    Handgun: 12
+    Evasion: 12
+    Local Expert: 13
+  weapons:
+  - name: Heavy Pistol
+    skill: Handgun
+    damage: 3d6
+    rof: 2
+  - name: Knife
+    skill: Melee Weapon
+    damage: 1d6
+    rof: 2
+  cyberware: []
+  gear: []
+  behavior:
+  - uses_cover
+  ally:
+    rate: 250
+    minRep: 2
+    perk: driver
+    personality: chain-smoking, superstitious, never late
+    wants: to be paid on time, every time
+- id: ally-ghost
+  name: Ghost Ito
+  tier: lieutenant
+  description: Retired corp recon specialist. Sees everything, says little, leaves no tracks.
+  stats:
+    INT: 7
+    REF: 8
+    DEX: 8
+    TECH: 5
+    COOL: 7
+    WILL: 6
+    LUCK: 5
+    MOVE: 7
+    BODY: 6
+    EMP: 4
+  hp: 40
+  armor:
+    head: 9
+    body: 11
+  skills:
+    Perception: 15
+    Stealth: 15
+    Tracking: 14
+    Shoulder Arms: 13
+    Handgun: 12
+    Evasion: 12
+  weapons:
+  - name: Marksman Rifle
+    skill: Shoulder Arms
+    damage: 5d6
+    rof: 1
+  - name: Heavy Pistol
+    skill: Handgun
+    damage: 3d6
+    rof: 2
+  cyberware: []
+  gear: []
+  behavior:
+  - uses_cover
+  ally:
+    rate: 320
+    minRep: 3
+    perk: scout
+    personality: patient, precise, unsettlingly polite
+    wants: a reason to believe the job is clean
+- id: ally-ruin
+  name: Ruin
+  tier: lieutenant
+  description: Mercenary with a shotgun and no illusions. Expensive. Worth it.
+  stats:
+    INT: 5
+    REF: 8
+    DEX: 7
+    TECH: 4
+    COOL: 7
+    WILL: 6
+    LUCK: 4
+    MOVE: 6
+    BODY: 7
+    EMP: 3
+  hp: 45
+  armor:
+    head: 10
+    body: 12
+  skills:
+    Shoulder Arms: 14
+    Handgun: 13
+    Melee Weapon: 12
+    Evasion: 12
+    Tactics: 12
+  weapons:
+  - name: Shotgun
+    skill: Shoulder Arms
+    damage: 5d6
+    rof: 1
+  - name: Heavy Pistol
+    skill: Handgun
+    damage: 3d6
+    rof: 2
+  cyberware: []
+  gear: []
+  behavior:
+  - uses_cover
+  - flanks
+  ally:
+    rate: 450
+    minRep: 4
+    perk: muscle
+    personality: professional, cold, keeps a ledger of favours
+- id: ally-saint
+  name: Doc Saint
+  tier: miniboss
+  description: Back-alley surgeon who once worked trauma for a corp hospital. Carries a rifle "for emergencies".
+  stats:
+    INT: 9
+    REF: 6
+    DEX: 7
+    TECH: 9
+    COOL: 7
+    WILL: 7
+    LUCK: 5
+    MOVE: 5
+    BODY: 6
+    EMP: 7
+  hp: 40
+  armor:
+    head: 9
+    body: 12
+  skills:
+    First Aid: 16
+    Paramedic: 16
+    Cybertech: 14
+    Shoulder Arms: 12
+    Evasion: 10
+  weapons:
+  - name: Assault Rifle
+    skill: Shoulder Arms
+    damage: 5d6
+    rof: 1
+    notes: Autofire capable
+  - name: Knife
+    skill: Melee Weapon
+    damage: 1d6
+    rof: 2
+  cyberware: []
+  gear: []
+  behavior:
+  - uses_cover
+  ally:
+    rate: 600
+    minRep: 5
+    perk: medic
+    personality: gentle hands, filthy mouth, owes nobody
+    wants: that you pay for the bodies you make
+- id: ally-null
+  name: 'Null'
+  tier: miniboss
+  description: Black-hat netrunner with a reputation and a price. Never meets anyone in person twice.
+  stats:
+    INT: 10
+    REF: 7
+    DEX: 6
+    TECH: 8
+    COOL: 7
+    WILL: 6
+    LUCK: 5
+    MOVE: 5
+    BODY: 5
+    EMP: 3
+  hp: 35
+  armor:
+    head: 6
+    body: 9
+  skills:
+    Interface: 17
+    Electronics/Security Tech: 15
+    Cryptography: 15
+    Handgun: 11
+    Evasion: 11
+  weapons:
+  - name: Light Pistol
+    skill: Handgun
+    damage: 2d6
+    rof: 2
+  cyberware: []
+  gear: []
+  behavior:
+  - avoids_melee
+  ally:
+    rate: 800
+    minRep: 6
+    perk: hacker
+    personality: amused by everything, trusts nothing
+    wants: interesting problems
+- id: ally-kid
+  name: Pip
+  tier: mook
+  description: Street kid who runs messages and knows every back alley. Will not fight, but will not leave.
+  stats:
+    INT: 6
+    REF: 6
+    DEX: 8
+    TECH: 4
+    COOL: 5
+    WILL: 4
+    LUCK: 7
+    MOVE: 8
+    BODY: 3
+    EMP: 6
+  hp: 20
+  armor:
+    head: 0
+    body: 0
+  skills:
+    Streetwise: 12
+    Stealth: 13
+    Local Expert: 13
+    Perception: 11
+    Evasion: 12
+    Athletics: 12
+  weapons:
+  - name: Knife
+    skill: Melee Weapon
+    damage: 1d6
+    rof: 2
+  cyberware: []
+  gear: []
+  behavior:
+  - flees_when_seriously_wounded
+  - avoids_melee
+  ally:
+    rate: 0
+    minRep: 0
+    perk: scout
+    personality: cheeky, hungry, fiercely loyal once you're kind to them
+    wants: food, and someone to look out for them (recruit by befriending, not paying)

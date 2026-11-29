@@ -275,3 +275,62 @@ describe('solo play balance', () => {
     expect(saved).toBe(1)
   })
 })
+
+describe('allies', () => {
+  const rich = (seed = 1) => { const s = createInitialState('al', seed); s.pc.eddies = 10_000; s.pc.rep = 10; return s }
+  it('named allies cost their own rate, need rep, and are one person', () => {
+    const poor = createInitialState('al', 1); poor.pc.eddies = 10_000
+    expect(() => run(poor, { type: 'crew.hire', template: 'ally-grit', days: 1 })).toThrow(/rep 2/)
+    let s = run(rich(), { type: 'crew.hire', template: 'ally-mags', days: 2 }).state
+    expect(s.pc.eddies).toBe(10_000 - 300)
+    expect(s.npcs.filter(n => n.name === 'Mags Okonkwo')).toHaveLength(1)
+    expect(() => run(s, { type: 'crew.hire', template: 'ally-mags', days: 1 })).toThrow(/already/)
+  })
+  it('a face helps you talk (+2), a driver makes crossing town free', () => {
+    let s = run(rich(), { type: 'crew.hire', template: 'ally-dante', days: 1 }, { type: 'crew.hire', template: 'ally-vee', days: 1 }).state
+    const c = run(s, { type: 'check', skill: 'Persuasion', dv: 15 }).events.find(e => e.type === 'CheckRolled') as { bonusFrom?: string }
+    expect(c.bonusFrom).toMatch(/Dante/)
+    s = run(s, { type: 'location.add', name: 'A', district: 'North', enter: true }, { type: 'location.add', name: 'B', district: 'South' }).state
+    const eb = s.pc.eddies
+    s = run(s, { type: 'location.enter', id: s.locations[1]!.id }).state
+    expect(s.pc.eddies).toBe(eb)
+  })
+  it('a medic patches you up mid-fight; a hacker blinds an enemy', () => {
+    let healed = 0, blinded = 0
+    for (let seed = 1; seed < 25; seed++) {
+      let s = run(rich(seed), { type: 'crew.hire', template: 'ally-mags', days: 1 }, { type: 'crew.hire', template: 'ally-kestrel', days: 1 }).state
+      s.pc.hp = 15
+      s = run(s, { type: 'npc.spawn', template: 'gang-enforcer', count: 2 }, { type: 'combat.start' }).state
+      for (let i = 0; i < 20 && s.combat; i++) {
+        const r = run(s, s.pc.hp < 1 ? { type: 'combat.advance' } : { type: 'combat.cover' })
+        s = r.state
+        healed += r.events.filter(e => e.type === 'AllyHelped' && e.name.startsWith('Mags')).length
+        blinded += r.events.filter(e => e.type === 'AllyHelped' && e.name === 'Kestrel').length
+      }
+    }
+    expect(healed).toBeGreaterThan(0)
+    expect(blinded).toBeGreaterThan(0)
+  })
+  it('allies who won\'t take money: meet them, win them over, recruit them', () => {
+    let s = rich()
+    expect(() => run(s, { type: 'crew.hire', template: 'ally-kid', days: 1 })).toThrow(/won't work for money/)
+    s = run(s, { type: 'ally.meet', template: 'ally-kid' }).state
+    const pip = s.npcs.find(n => n.name === 'Pip')!
+    expect(() => run(s, { type: 'crew.recruit', id: pip.id })).toThrow(/friendly/)
+    s = run(s, { type: 'npc.update', id: pip.id, attitude: 'friendly' }, { type: 'crew.recruit', id: pip.id }).state
+    expect(s.crew).toHaveLength(1)
+  })
+  it('friendly locals sometimes step in, and go home after the fight', () => {
+    let stepped = 0
+    for (let seed = 1; seed < 30; seed++) {
+      let s = run(createInitialState('al', seed), { type: 'location.add', name: 'Bar', enter: true }).state
+      s = run(s, { type: 'npc.add', name: 'Barkeep', attitude: 'allied', locationId: s.locations[0]!.id }).state
+      const r = run(s, { type: 'npc.spawn', template: 'street-punk', count: 1 }, { type: 'combat.start' })
+      s = r.state
+      if (r.events.some(e => e.type === 'AllyHelped' && e.name === 'Barkeep')) stepped++
+      for (let i = 0; i < 30 && s.combat; i++) { try { s = run(s, s.pc.hp < 1 ? { type: 'combat.advance' } : { type: 'combat.attack' }).state } catch { s = run(s, { type: 'combat.advance' }).state } }
+      expect(s.npcs.find(n => n.name === 'Barkeep')!.ally).toBeFalsy()
+    }
+    expect(stepped).toBeGreaterThan(5)
+  })
+})

@@ -1,5 +1,6 @@
 // The city around the job (house design): time of day, getting around, and people you can call.
 import type { Rng } from './rng'
+import type { ContentRegistry } from './content/registry'
 import type { GameEvent, GameState, Thread } from './types'
 import { DIFFICULTY_DV, type Difficulty } from './types'
 import { addHeat, COPS } from './heat'
@@ -30,11 +31,13 @@ export function shopsClosed(s: GameState) {
 export const hasVehicle = (s: GameState) => (s.pc.inventory ?? []).some(i => i.qty > 0 && /^veh-/.test(i.itemId ?? ''))
 
 /** Moving to a place in another district: a cab fare unless you have wheels (or you walk and lose time). */
-export function travelCost(s: GameState, toId: string, events: GameEvent[]) {
+export function travelCost(s: GameState, toId: string, events: GameEvent[], content?: ContentRegistry) {
   const from = s.locations.find(l => l.id === s.locationId)
   const to = s.locations.find(l => l.id === toId)
   if (!from || !to || !from.district || !to.district || from.district === to.district) return
   if (hasVehicle(s)) { events.push({ type: 'Travelled', to: to.name, how: 'your own wheels', cost: 0 }); return }
+  const driver = (s.crew ?? []).map(c => s.npcs.find(n => n.id === c.npcId)).find(n => n?.status === 'active' && n.templateId && content?.npc(n.templateId)?.ally?.perk === 'driver')
+  if (driver) { events.push({ type: 'Travelled', to: to.name, how: `${driver.name}'s car`, cost: 0 }); return }
   if ((s.pc.eddies ?? 0) >= CAB_FARE) {
     s.pc.eddies = (s.pc.eddies ?? 0) - CAB_FARE
     events.push({ type: 'MoneyChanged', amount: -CAB_FARE, reason: `cab to ${to.district}`, balance: s.pc.eddies })

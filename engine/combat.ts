@@ -345,7 +345,34 @@ function enemyTarget(ctx: CombatCtx, attackerId: string, weapon: Weapon): string
 function allyTurn(ctx: CombatCtx, c: Combatant) {
   const ally = npcById(ctx, c.id)!
   const t = tpl(ctx, ally)
-  const weapons = (t?.weapons ?? [{ name: 'Fists', skill: 'Brawling', damage: '1d6', rof: 2 }]) as Weapon[]
+  // story people who step in carry a cheap pistol; templates use their own weapons
+  const weapons = (t?.weapons ?? [{ name: 'Light Pistol', skill: 'Handgun', damage: '2d6', rof: 2 }]) as Weapon[]
+  const perk = t?.ally?.perk
+  // a medic's first job is keeping you alive
+  if (perk === 'medic' && ctx.s.pc.hp > 0 && isSeriouslyWounded(ctx.s.pc.hp, ctx.s.pc.maxHp) && (c.healsGiven ?? 0) < 2) {
+    c.healsGiven = (c.healsGiven ?? 0) + 1
+    const amount = Math.min(ctx.s.pc.maxHp - ctx.s.pc.hp, roll(ctx.rng, '2d6').total + 2)
+    ctx.s.pc.hp += amount
+    ctx.events.push({ type: 'AllyHelped', id: ally.id, name: ally.name, what: `patches you up under fire (+${amount} HP)` })
+    return
+  }
+  if (perk === 'medic' && ctx.s.pc.hp < 1 && (ctx.s.pc.deathSaves ?? 0) >= 0 && !c.stabilizedPc) {
+    c.stabilizedPc = true
+    ctx.s.pc.hp = 1
+    ctx.s.pc.deathSaves = undefined
+    ctx.events.push({ type: 'AllyHelped', id: ally.id, name: ally.name, what: 'drags you into cover and stabilizes you (1 HP)' })
+    return
+  }
+  // a hacker fries one enemy's optics per fight: they lose their next attack
+  if (perk === 'hacker' && !c.hacked) {
+    const mark = ctx.s.combat!.order.find(o => o.id !== 'pc' && !o.pinned && npcById(ctx, o.id)?.hostile && npcById(ctx, o.id)?.status === 'active')
+    if (mark) {
+      c.hacked = true
+      mark.pinned = true
+      ctx.events.push({ type: 'AllyHelped', id: ally.id, name: ally.name, what: `fries ${nameOf(ctx, mark.id)}'s optics: they're blind for a turn` })
+      return
+    }
+  }
   const m = mapOf(ctx)
   const foesNow = ctx.s.combat!.order.filter(o => o.id !== 'pc' && !npcById(ctx, o.id)?.ally && npcById(ctx, o.id)?.status === 'active')
   if (!foesNow.length) return
@@ -492,6 +519,19 @@ export function startCombat(ctx: CombatCtx, npcIds?: string[]) {
   const foes = (npcIds?.length ? npcIds.map(id => npcById(ctx, id)).filter((n): n is Npc => !!n) : activeHostiles(ctx))
     .filter(n => n.status === 'active' && !n.ally)
   const crew = ctx.s.npcs.filter(n => n.ally && n.status === 'active' && (ctx.s.crew ?? []).some(c => c.npcId === n.id))
+  // friendly locals might step in (the oracle decides; allies of yours more readily)
+  const here = ctx.s.scene?.no
+  for (const n of ctx.s.npcs) {
+    if (n.ally || n.hostile || n.status !== 'active' || foes.includes(n)) continue
+    if (!['friendly', 'allied'].includes(n.attitude ?? '')) continue
+    if (!(n.locationId && n.locationId === ctx.s.locationId) && !(here !== undefined && n.lastSeenScene === here)) continue
+    if (ctx.ask(`Does ${n.name} step in to help?`, n.attitude === 'allied' ? 'likely' : 'unlikely')) {
+      n.ally = true
+      n.tempAlly = true
+      crew.push(n)
+      ctx.events.push({ type: 'AllyHelped', id: n.id, name: n.name, what: 'steps in on your side' })
+    }
+  }
   if (!foes.length) throw new CombatError('No active hostiles to fight')
   foes.forEach((n) => {
     n.hostile = true

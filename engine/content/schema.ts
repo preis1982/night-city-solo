@@ -120,6 +120,18 @@ export const NpcTemplateSchema = z.object({
   /** hints for the engine's simple AI and the narrator */
   behavior: z.array(z.string()).default([]),
   loot: z.string().optional(),
+  /** someone who can join your crew (shown under Allies in the compendium) */
+  ally: z.object({
+    /** eddies per day to hire; 0 = won't work for money (earn them another way) */
+    rate: z.number().int().min(0).default(0),
+    /** street reputation needed before they'll take your call */
+    minRep: z.number().int().min(0).max(10).default(0),
+    /** what they're good at: medic patches you up mid-fight, hacker helps with tech and fries optics, face helps you talk, driver gets you across town, muscle and scout help their skills */
+    perk: z.enum(['medic', 'hacker', 'face', 'driver', 'muscle', 'scout']),
+    personality: z.string().default(''),
+    /** what they want from you, beyond money */
+    wants: z.string().optional(),
+  }).optional(),
 })
 export type NpcTemplate = z.infer<typeof NpcTemplateSchema>
 

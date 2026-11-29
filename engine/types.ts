@@ -173,6 +173,8 @@ export interface Npc {
   lastCalled?: string
   /** on the player's side in a fight (crew) */
   ally?: boolean
+  /** stepped in for one fight only */
+  tempAlly?: boolean
   plotRole?: 'key' | 'big-bad' | 'contact' | 'minor'
   /** GM-only */
   secret?: string
@@ -208,6 +210,10 @@ export interface Combatant {
   cover: boolean
   /** pinned down by suppressive fire or a flashbang: loses their next attack */
   pinned?: boolean
+  /** ally perks already used this fight */
+  healsGiven?: number
+  stabilizedPc?: boolean
+  hacked?: boolean
   /** times this combatant already asked the oracle about fleeing / backup */
   checkedFlee?: boolean
   calledBackup?: boolean
@@ -397,6 +403,8 @@ export type GameEvent =
   | { type: 'TimeChanged', from: string, to: string, reason: string }
   | { type: 'Travelled', to: string, how: string, cost: number }
   | { type: 'ContactCalled', id: string, name: string, ask: 'info' | 'favor', result: string, threadId?: string }
+  | { type: 'AllyHelped', id: string, name: string, what: string }
+  | { type: 'AllyMet', id: string, name: string, where?: string }
   | { type: 'EncounterScaled', template: string, from: number, to: number, hpFactor: number, strength: number }
   | { type: 'LastChance', luckSpent: number }
   | { type: 'Flatlined', name: string, killedBy?: string }
