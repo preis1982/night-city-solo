@@ -101,7 +101,7 @@ tables:
 - id: opse.scene-complication
   name: Scene Complication
   category: scene
-  use: {"when": "a scene needs a complication or obstacle"}
+  use: {"when": "a scene opens, or a scene needs a complication or obstacle", "on": ["scene-open"]}
   roll: d6
   entries:
   - range: 1
@@ -119,6 +119,7 @@ tables:
 - id: opse.altered-scene
   name: Altered Scene
   category: scene
+  use: {"when": "a scene opens: is the scene what you expected, or has something changed?", "on": ["scene-open"]}
   roll: d6
   entries:
   - range: 1
@@ -172,7 +173,7 @@ tables:
 - id: opse.random-event
   name: Random Event
   category: gm
-  use: {"when": "something unexpected should crash into the scene"}
+  use: {"when": "something unexpected should crash into the scene", "on": ["joker"]}
   roll: d6
   entries:
   - range:

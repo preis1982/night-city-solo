@@ -34,8 +34,8 @@ export const TableUseSchema = z.object({
   when: z.string().max(200),
   /** words in what the player types that should roll this table ("loot", "pockets") */
   triggers: z.array(z.string().max(40)).default([]),
-  /** situations the engine recognises: first visit to a place */
-  on: z.array(z.enum(['arrive'])).default([]),
+  /** situations the engine rolls it on by itself: first visit to a place, a new scene, a joker from the deck */
+  on: z.array(z.enum(['arrive', 'scene-open', 'joker'])).default([]),
 })
 const TableMeta = {
   id: Id,

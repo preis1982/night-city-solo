@@ -39,6 +39,8 @@ const npcs = computed(() => (data.value?.npcs ?? []).filter(n => match(n.name, n
 const people = ref<'allies' | 'enemies'>('allies')
 const shownPeople = computed(() => npcs.value.filter(n => (people.value === 'allies') === !!n.ally))
 const items = computed(() => (data.value?.items ?? []).filter(i => match(i.name, i.kind, i.description)).sort((a, b) => a.kind.localeCompare(b.kind) || a.price - b.price))
+/** Tables that roll this one inside their entries ({{table:id}}). */
+const partOf = (id: string) => (data.value?.tables ?? []).filter(t => t.entries.some(e => e.text.includes(`{{table:${id}}}`)))
 const tableName = (id: string) => data.value?.tables.find(t => t.id === id)?.name ?? id
 const npcName = (id: string) => data.value?.npcs.find(n => n.id === id)?.name ?? id
 const itemName = (id: string) => data.value?.items.find(i => i.id === id)?.name ?? id
@@ -102,7 +104,9 @@ function jump(id: string) {
             <button class="mini" title="an example result (nothing is saved)" @click="example(t)">example roll</button>
           </header>
           <p v-if="t.description" class="dim small">{{ t.description }}</p>
-          <p v-if="t.use" class="small usewhen">🎲 The GM rolls it when: {{ t.use.when }}<span v-if="t.use.triggers.length" class="dim"> · your words: {{ t.use.triggers.map(x => `“${x}”`).join(', ') }}</span><span v-if="t.use.on.includes('arrive')" class="dim"> · and on a first visit to a place</span></p>
+          <p v-if="t.use" class="small usewhen">🎲 {{ t.use.on.includes('scene-open') || t.use.on.includes('joker') ? 'Rolled' : 'The GM rolls it' }} when: {{ t.use.when }}<span v-if="t.use.triggers.length" class="dim"> · your words: {{ t.use.triggers.map(x => `“${x}”`).join(', ') }}</span><span v-if="t.use.on.includes('arrive')" class="dim"> · and on a first visit to a place</span><span v-if="t.use.on.includes('scene-open')" class="dim"> · the engine rolls it every time a scene opens</span><span v-if="t.use.on.includes('joker')" class="dim"> · the engine rolls it when a joker comes up in the deck</span></p>
+          <p v-else-if="partOf(t.id).length" class="small usewhen sub">🎲 Rolled as part of <template v-for="(p, i) in partOf(t.id)" :key="p.id"><a class="chip link" :href="`#t-${p.id}`" @click.prevent="jump(p.id)">▸ {{ p.name }}</a><span v-if="i < partOf(t.id).length - 1">, </span></template> (not on its own)</p>
+          <p v-else class="small dim">Only rolled when you roll it yourself (or by the systems that use it, like character creation).</p>
           <table class="entries">
             <tbody>
             <tr v-for="(e, i) in t.entries" :key="i">
@@ -252,6 +256,7 @@ function jump(id: string) {
 .mini { padding: 1px 8px; font-size: 12px; }
 .importer code { color: var(--info); }
 .usewhen { color: var(--warn); margin: 0; }
+.usewhen.sub { color: var(--dim); }
 .ok { color: var(--success); } .bad { color: var(--danger); }
 .empty { padding: 40px; text-align: center; }
 @media (max-width: 800px) { .body { grid-template-columns: 1fr; } .side { position: static; flex-direction: row; flex-wrap: wrap; } }
