@@ -1,0 +1,45 @@
+:root {
+  /* surfaces */
+  --bg: #0b0d12;
+  --panel: #131721;
+  --panel-2: #0f121a;
+  --line: #262c3d;
+  /* text */
+  --text: #dde1ea;
+  --dim: #959cb1;        /* brighter than before: readable at 11–12px */
+  --faint: #6b7287;
+  /* colour roles (keep these meanings consistent) */
+  --neon: #f3e600;       /* accent: YOU and the main action */
+  --cyan: #2de2e6;       /* info: neutral people, links, focus */
+  --red: #ff3b5c;        /* danger: hostiles, damage, detection */
+  --green: #4bf0a0;      /* success: hits that land for you, healing, money in */
+  --amber: #ffb547;      /* warning: suspicion, debt, guards */
+  --accent: var(--neon);
+  --info: var(--cyan);
+  --danger: var(--red);
+  --success: var(--green);
+  --warn: var(--amber);
+  font-family: ui-monospace, 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 14px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); }
+button, input, select, textarea {
+  font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line);
+  border-radius: 4px; padding: 6px 10px;
+}
+button { cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { border-color: var(--accent); color: var(--accent); }
+input:focus, textarea:focus, select:focus, button:focus-visible { outline: 1px solid var(--info); outline-offset: 1px; }
+h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: .04em; }
+h2 { font-size: 12px; text-transform: uppercase; color: var(--dim); margin-bottom: 8px; }
+.dim { color: var(--dim); }
+.small { font-size: 12px; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.stack { display: flex; flex-direction: column; gap: 8px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px; }
+/* thin, unobtrusive scrollbars */
+* { scrollbar-width: thin; scrollbar-color: #343b50 transparent; }

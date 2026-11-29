@@ -1,0 +1,9 @@
+node_modules
+.nuxt
+.output
+.data
+data/
+.env
+*.log
+content/private/*
+!content/private/README.md

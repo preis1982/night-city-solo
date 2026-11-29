@@ -1,0 +1,51 @@
+# Original oracle for this app (CC-BY-SA 4.0). Six outcomes on a d20.
+oracles:
+  - id: street.oracle
+    name: Street Oracle
+    description: "d20. 'but' = partial/complicated, 'and' = amplified. Pick the likelihood that fits the fiction."
+    dice: d20
+    likelihoods:
+      - id: certain
+        label: Near certain
+        outcomes:
+          - { range: [1, 1], result: "No", answer: "no" }
+          - { range: [2, 2], result: "No, but…", answer: "no", complication: true }
+          - { range: [3, 5], result: "Yes, but…", answer: "yes", complication: true }
+          - { range: [6, 18], result: "Yes", answer: "yes" }
+          - { range: [19, 20], result: "Yes, and…", answer: "yes" }
+      - id: likely
+        label: Likely
+        outcomes:
+          - { range: [1, 1], result: "No, and…", answer: "no", complication: true }
+          - { range: [2, 5], result: "No", answer: "no" }
+          - { range: [6, 7], result: "No, but…", answer: "no", complication: true }
+          - { range: [8, 10], result: "Yes, but…", answer: "yes", complication: true }
+          - { range: [11, 18], result: "Yes", answer: "yes" }
+          - { range: [19, 20], result: "Yes, and…", answer: "yes" }
+      - id: even
+        label: Coin flip
+        outcomes:
+          - { range: [1, 2], result: "No, and…", answer: "no", complication: true }
+          - { range: [3, 8], result: "No", answer: "no" }
+          - { range: [9, 10], result: "No, but…", answer: "no", complication: true }
+          - { range: [11, 12], result: "Yes, but…", answer: "yes", complication: true }
+          - { range: [13, 18], result: "Yes", answer: "yes" }
+          - { range: [19, 20], result: "Yes, and…", answer: "yes" }
+      - id: unlikely
+        label: Unlikely
+        outcomes:
+          - { range: [1, 2], result: "No, and…", answer: "no", complication: true }
+          - { range: [3, 12], result: "No", answer: "no" }
+          - { range: [13, 14], result: "No, but…", answer: "no", complication: true }
+          - { range: [15, 16], result: "Yes, but…", answer: "yes", complication: true }
+          - { range: [17, 19], result: "Yes", answer: "yes" }
+          - { range: [20, 20], result: "Yes, and…", answer: "yes" }
+      - id: longshot
+        label: Long shot
+        outcomes:
+          - { range: [1, 4], result: "No, and…", answer: "no", complication: true }
+          - { range: [5, 15], result: "No", answer: "no" }
+          - { range: [16, 17], result: "No, but…", answer: "no", complication: true }
+          - { range: [18, 18], result: "Yes, but…", answer: "yes", complication: true }
+          - { range: [19, 19], result: "Yes", answer: "yes" }
+          - { range: [20, 20], result: "Yes, and…", answer: "yes" }

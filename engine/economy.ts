@@ -1,0 +1,148 @@
+// Money, inventory, shopping, rent and paid downtime. House rules; tune the numbers here.
+import { roll } from './dice'
+import type { ContentRegistry } from './content/registry'
+import type { Item } from './content/schema'
+import type { Rng } from './rng'
+import type { GameEvent, GameState, InventoryItem } from './types'
+import { execStipend, fixerDiscount, techRepairFactor } from './roles'
+
+export const SELL_RATE = 0.5
+export const CLINIC_COST_PER_DAY = 150
+export const ARMOR_REPAIR_COST_PER_SP = 20
+export const MAX_GIG_PAYMENT = 50_000
+export const DEFAULT_LIFESTYLE = { name: 'Cube hotel', rent: 500 }
+
+export class EconomyError extends Error {}
+
+export interface EconCtx {
+  s: GameState
+  rng: Rng
+  content: ContentRegistry
+  events: GameEvent[]
+  newId: (prefix: string) => string
+}
+
+export function changeMoney(ctx: EconCtx, amount: number, reason: string) {
+  if (!amount) return
+  const before = ctx.s.pc.eddies ?? 0
+  ctx.s.pc.eddies = before + amount
+  ctx.events.push({ type: 'MoneyChanged', amount, reason, balance: ctx.s.pc.eddies })
+}
+
+/** Add something to the inventory (stacks with an identical entry). Weapons go to the weapon list instead. */
+export function gainItem(ctx: EconCtx, itemId: string | undefined, name: string, qty: number, reason: string) {
+  const def = itemId ? ctx.content.item(itemId) : undefined
+  const pc = ctx.s.pc
+  pc.inventory ??= []
+  if (def?.kind === 'weapon' && def.weapon) {
+    for (let i = 0; i < qty; i++) pc.weapons.push({ ...def.weapon })
+    ctx.events.push({ type: 'ItemGained', name: def.name, qty, reason })
+    return
+  }
+  const existing = pc.inventory.find(i => (itemId ? i.itemId === itemId : i.name.toLowerCase() === name.toLowerCase()) && !i.equipped)
+  if (existing) existing.qty += qty
+  // a found (not installed) implant is just valuable loot in the bag
+  else pc.inventory.push({ id: ctx.newId('i'), itemId: def?.id, name: def?.name ?? name, kind: !def || def.kind === 'cyberware' ? 'loot' : def.kind, qty, equipped: false })
+  ctx.events.push({ type: 'ItemGained', name: def?.name ?? name, qty, reason })
+}
+
+export function loseItem(ctx: EconCtx, invId: string, qty: number, reason: string) {
+  const inv = (ctx.s.pc.inventory ?? []).find(i => i.id === invId)
+  if (!inv) throw new EconomyError(`No item ${invId}`)
+  const n = Math.min(qty, inv.qty)
+  inv.qty -= n
+  if (inv.qty <= 0) ctx.s.pc.inventory = ctx.s.pc.inventory!.filter(i => i !== inv)
+  ctx.events.push({ type: 'ItemLost', name: inv.name, qty: n, reason })
+}
+
+function def(ctx: EconCtx, inv: InventoryItem): Item | undefined {
+  return inv.itemId ? ctx.content.item(inv.itemId) : undefined
+}
+
+export function buy(ctx: EconCtx, itemId: string, qty: number) {
+  if (ctx.s.combat) throw new EconomyError('No shopping in the middle of a fight')
+  const item = ctx.content.item(itemId)
+  if (!item) throw new EconomyError(`Unknown item ${itemId}`)
+  if (item.kind === 'cyberware') throw new EconomyError(`${item.name} has to be installed by a ripperdoc`)
+  const cost = Math.round(item.price * qty * (1 - fixerDiscount(ctx.s)))
+  if ((ctx.s.pc.eddies ?? 0) < cost) throw new EconomyError(`Not enough eddies: ${item.name} ×${qty} costs ${cost}eb, you have ${ctx.s.pc.eddies ?? 0}eb`)
+  changeMoney(ctx, -cost, `bought ${item.name}${qty > 1 ? ` ×${qty}` : ''}`)
+  gainItem(ctx, item.id, item.name, qty, 'bought')
+}
+
+export function sell(ctx: EconCtx, invId: string, qty: number) {
+  if (ctx.s.combat) throw new EconomyError('No selling in the middle of a fight')
+  const inv = (ctx.s.pc.inventory ?? []).find(i => i.id === invId)
+  if (!inv) throw new EconomyError(`No item ${invId}`)
+  if (inv.equipped) throw new EconomyError(`Take off the ${inv.name} first`)
+  const n = Math.min(qty, inv.qty)
+  const price = Math.floor((def(ctx, inv)?.price ?? 20) * SELL_RATE) * n
+  loseItem(ctx, invId, n, 'sold')
+  changeMoney(ctx, price, `sold ${inv.name}${n > 1 ? ` ×${n}` : ''}`)
+}
+
+/** Use a consumable: heals its dice. */
+export function useItem(ctx: EconCtx, invId: string) {
+  const inv = (ctx.s.pc.inventory ?? []).find(i => i.id === invId)
+  if (!inv) throw new EconomyError(`No item ${invId}`)
+  const d = def(ctx, inv)
+  if (inv.kind !== 'consumable' || !d?.heal) throw new EconomyError(`${inv.name} can't be used like that`)
+  const pc = ctx.s.pc
+  if (pc.hp < 1) throw new EconomyError(`${pc.name} is dying: stabilize first`)
+  if (pc.hp >= pc.maxHp) throw new EconomyError(`${pc.name} is not hurt`)
+  loseItem(ctx, invId, 1, 'used')
+  const before = pc.hp
+  pc.hp = Math.min(pc.maxHp, pc.hp + roll(ctx.rng, d.heal).total)
+  ctx.events.push({ type: 'Healed', source: 'first aid', amount: pc.hp - before, hpAfter: pc.hp, maxHp: pc.maxHp })
+}
+
+/** Equip armor: it replaces your current SP (the old set goes back into the bag). */
+export function equipArmor(ctx: EconCtx, invId: string) {
+  if (ctx.s.combat) throw new EconomyError("No time to change armor mid-fight")
+  const pc = ctx.s.pc
+  const inv = (pc.inventory ?? []).find(i => i.id === invId)
+  const d = inv && def(ctx, inv)
+  if (!inv || inv.kind !== 'armor' || !d?.sp) throw new EconomyError("That isn't armor")
+  for (const other of pc.inventory ?? []) if (other.kind === 'armor') other.equipped = false
+  if (inv.qty > 1) {
+    inv.qty -= 1
+    pc.inventory!.push({ ...inv, id: ctx.newId('i'), qty: 1, equipped: true })
+  }
+  else inv.equipped = true
+  pc.armor = { ...d.sp }
+  pc.armorMax = { ...d.sp }
+  ctx.events.push({ type: 'ItemEquipped', name: inv.name, detail: `SP head ${d.sp.head} / body ${d.sp.body}` })
+}
+
+/** Total skill bonus from carried gear (best single item per skill). */
+export function gearBonus(s: GameState, content: ContentRegistry | undefined, skill: string): { value: number, from?: string } {
+  if (!content) return { value: 0 }
+  let best: { value: number, from?: string } = { value: 0 }
+  for (const inv of s.pc.inventory ?? []) {
+    const d = inv.itemId ? content.item(inv.itemId) : undefined
+    if (d?.bonus && d.bonus.skill.toLowerCase() === skill.toLowerCase() && d.bonus.value > best.value) best = { value: d.bonus.value, from: d.name }
+  }
+  return best
+}
+
+/** Charge rent for every 1st-of-the-month crossed between two dates (exclusive of `from`). */
+export function chargeRent(ctx: EconCtx, from: string, to: string) {
+  const pc = ctx.s.pc
+  const life = pc.lifestyle ?? DEFAULT_LIFESTYLE
+  const start = new Date(`${from}T00:00:00Z`), end = new Date(`${to}T00:00:00Z`)
+  const d = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1))
+  for (; d <= end; d.setUTCMonth(d.getUTCMonth() + 1)) {
+    const month = d.toISOString().slice(0, 7)
+    const stipend = execStipend(ctx.s)
+    if (stipend) changeMoney(ctx, stipend, `expense account for ${d.toISOString().slice(0, 7)}`)
+    const short = (pc.eddies ?? 0) < life.rent
+    changeMoney(ctx, -life.rent, `rent for ${month} (${life.name})`)
+    if (short) ctx.events.push({ type: 'DebtWarning', balance: pc.eddies ?? 0, reason: `couldn't cover rent for ${month}` })
+  }
+}
+
+export function clinicCost(days: number) { return days * CLINIC_COST_PER_DAY }
+export function repairCost(s: GameState) {
+  const max = s.pc.armorMax ?? s.pc.armor
+  return Math.round(((max.head - s.pc.armor.head) + (max.body - s.pc.armor.body)) * ARMOR_REPAIR_COST_PER_SP * techRepairFactor(s))
+}

@@ -1,0 +1,417 @@
+tables:
+- id: opse.action-focus
+  name: Action Focus
+  category: focus
+  roll: card
+  entries:
+  - rank: '2'
+    text: Seek
+  - rank: '3'
+    text: Oppose
+  - rank: '4'
+    text: Communicate
+  - rank: '5'
+    text: Move
+  - rank: '6'
+    text: Harm
+  - rank: '7'
+    text: Create
+  - rank: '8'
+    text: Reveal
+  - rank: '9'
+    text: Command
+  - rank: '10'
+    text: Take
+  - rank: J
+    text: Protect
+  - rank: Q
+    text: Assist
+  - rank: K
+    text: Transform
+  - rank: A
+    text: Deceive
+  description: What does it do?
+- id: opse.detail-focus
+  name: Detail Focus
+  category: focus
+  roll: card
+  entries:
+  - rank: '2'
+    text: Small
+  - rank: '3'
+    text: Large
+  - rank: '4'
+    text: Old
+  - rank: '5'
+    text: New
+  - rank: '6'
+    text: Mundane
+  - rank: '7'
+    text: Simple
+  - rank: '8'
+    text: Complex
+  - rank: '9'
+    text: Unsavory
+  - rank: '10'
+    text: Specialized
+  - rank: J
+    text: Unexpected
+  - rank: Q
+    text: Exotic
+  - rank: K
+    text: Dignified
+  - rank: A
+    text: Unique
+  description: What kind of thing is it?
+- id: opse.topic-focus
+  name: Topic Focus
+  category: focus
+  roll: card
+  entries:
+  - rank: '2'
+    text: Current Need
+  - rank: '3'
+    text: Allies
+  - rank: '4'
+    text: Community
+  - rank: '5'
+    text: History
+  - rank: '6'
+    text: Future Plans
+  - rank: '7'
+    text: Enemies
+  - rank: '8'
+    text: Knowledge
+  - rank: '9'
+    text: Rumors
+  - rank: '10'
+    text: A Plot Arc
+  - rank: J
+    text: Recent Events
+  - rank: Q
+    text: Equipment
+  - rank: K
+    text: A Faction
+  - rank: A
+    text: The PCs
+  description: What is this about?
+- id: opse.scene-complication
+  name: Scene Complication
+  category: scene
+  roll: d6
+  entries:
+  - range: 1
+    text: Hostile forces oppose you
+  - range: 2
+    text: An obstacle blocks your way
+  - range: 3
+    text: Wouldn’t it suck if…
+  - range: 4
+    text: An NPC acts suddenly
+  - range: 5
+    text: All is not as it seems
+  - range: 6
+    text: Things actually go as planned
+- id: opse.altered-scene
+  name: Altered Scene
+  category: scene
+  roll: d6
+  entries:
+  - range: 1
+    text: A major detail of the scene is enhanced or somehow worse
+  - range: 2
+    text: The environment is different
+  - range: 3
+    text: Unexpected NPCs are present
+  - range: 4
+    text: 'Add a Scene Complication: {{table:opse.scene-complication}}'
+  - range: 5
+    text: 'Add a Pacing Move: {{table:opse.pacing-move}}'
+  - range: 6
+    text: 'Add a Random Event: {{table:opse.random-event}}'
+- id: opse.pacing-move
+  name: Pacing Move
+  category: gm
+  roll: d6
+  entries:
+  - range: 1
+    text: Foreshadow Trouble
+  - range: 2
+    text: Reveal a New Detail
+  - range: 3
+    text: An NPC Takes Action
+  - range: 4
+    text: Advance a Threat
+  - range: 5
+    text: Advance a Plot
+  - range: 6
+    text: 'Add a Random Event to the scene: {{table:opse.random-event}}'
+- id: opse.failure-move
+  name: Failure Move
+  category: gm
+  roll: d6
+  entries:
+  - range: 1
+    text: Cause Harm
+  - range: 2
+    text: Put Someone in a Spot
+  - range: 3
+    text: Offer a Choice
+  - range: 4
+    text: Advance a Threat
+  - range: 5
+    text: Reveal an Unwelcome Truth
+  - range: 6
+    text: Foreshadow Trouble
+- id: opse.random-event
+  name: Random Event
+  category: gm
+  roll: d6
+  entries:
+  - range:
+    - 1
+    - 6
+    text: '{{table:opse.action-focus}} involving {{table:opse.topic-focus}}'
+- id: opse.how
+  name: Oracle (How)
+  category: oracle
+  roll: d6
+  entries:
+  - range: 1
+    text: Surprisingly lacking
+  - range: 2
+    text: Less than expected
+  - range:
+    - 3
+    - 4
+    text: About average
+  - range: 5
+    text: More than expected
+  - range: 6
+    text: Extraordinary
+- id: opse.plot-objective
+  name: 'Plot Hook: Objective'
+  category: plot
+  roll: d6
+  entries:
+  - range: 1
+    text: Eliminate a threat
+  - range: 2
+    text: Learn the truth
+  - range: 3
+    text: Recover something valuable
+  - range: 4
+    text: Escort or deliver to safety
+  - range: 5
+    text: Restore something broken
+  - range: 6
+    text: Save an ally in peril
+- id: opse.plot-adversary
+  name: 'Plot Hook: Adversaries'
+  category: plot
+  roll: d6
+  entries:
+  - range: 1
+    text: A powerful organization
+  - range: 2
+    text: Outlaws
+  - range: 3
+    text: Guardians
+  - range: 4
+    text: Local inhabitants
+  - range: 5
+    text: Enemy horde or force
+  - range: 6
+    text: A new or recurring villain
+- id: opse.plot-reward
+  name: 'Plot Hook: Rewards'
+  category: plot
+  roll: d6
+  entries:
+  - range:
+    - 1
+    - 2
+    text: Money or valuables
+  - range: 3
+    text: Knowledge and secrets
+  - range: 4
+    text: Support of an ally
+  - range: 5
+    text: Advance a plot arc
+  - range: 6
+    text: A unique item of power
+- id: opse.plot-hook
+  name: Plot Hook
+  category: plot
+  roll: d6
+  entries:
+  - range:
+    - 1
+    - 6
+    text: 'Objective: {{table:opse.plot-objective}} · Adversary: {{table:opse.plot-adversary}} · Reward: {{table:opse.plot-reward}}'
+- id: opse.npc-identity
+  name: NPC Identity
+  category: npc
+  roll: card
+  entries:
+  - rank: '2'
+    text: Outlaw
+  - rank: '3'
+    text: Drifter
+  - rank: '4'
+    text: Tradesman
+  - rank: '5'
+    text: Commoner
+  - rank: '6'
+    text: Soldier
+  - rank: '7'
+    text: Merchant
+  - rank: '8'
+    text: Specialist
+  - rank: '9'
+    text: Entertainer
+  - rank: '10'
+    text: Adherent
+  - rank: J
+    text: Leader
+  - rank: Q
+    text: Mystic
+  - rank: K
+    text: Adventurer
+  - rank: A
+    text: Lord
+  description: Generic identity; read it through a cyberpunk lens.
+- id: opse.npc-goal
+  name: NPC Goal
+  category: npc
+  roll: card
+  entries:
+  - rank: '2'
+    text: Obtain
+  - rank: '3'
+    text: Learn
+  - rank: '4'
+    text: Harm
+  - rank: '5'
+    text: Restore
+  - rank: '6'
+    text: Find
+  - rank: '7'
+    text: Travel
+  - rank: '8'
+    text: Protect
+  - rank: '9'
+    text: Enrich Self
+  - rank: '10'
+    text: Avenge
+  - rank: J
+    text: Fulfill Duty
+  - rank: Q
+    text: Escape
+  - rank: K
+    text: Create
+  - rank: A
+    text: Serve
+- id: opse.npc-feature
+  name: NPC Notable Feature
+  category: npc
+  roll: d6
+  entries:
+  - range: 1
+    text: Unremarkable
+  - range: 2
+    text: Notable nature
+  - range: 3
+    text: Obvious physical trait
+  - range: 4
+    text: Quirk or mannerism
+  - range: 5
+    text: Unusual equipment
+  - range: 6
+    text: Unexpected age or origin
+- id: opse.npc
+  name: NPC Generator
+  category: npc
+  roll: d6
+  entries:
+  - range:
+    - 1
+    - 6
+    text: '{{table:opse.npc-identity}} who wants to {{table:opse.npc-goal}}. Feature: {{table:opse.npc-feature}} ({{table:opse.detail-focus}}). Attitude: {{table:opse.how}}. Talks about: {{table:opse.topic-focus}}'
+- id: opse.location
+  name: Location
+  category: crawl
+  roll: d6
+  entries:
+  - range: 1
+    text: Typical area
+  - range: 2
+    text: Transitional area
+  - range: 3
+    text: Living area or meeting place
+  - range: 4
+    text: Working or utility area
+  - range: 5
+    text: Area with a special feature
+  - range: 6
+    text: Location for a specialized purpose
+- id: opse.encounter
+  name: Encounter
+  category: crawl
+  roll: d6
+  entries:
+  - range:
+    - 1
+    - 2
+    text: None
+  - range:
+    - 3
+    - 4
+    text: Hostile enemies
+  - range: 5
+    text: An obstacle blocks the way
+  - range: 6
+    text: Unique NPC or adversary
+- id: opse.object
+  name: Object
+  category: crawl
+  roll: d6
+  entries:
+  - range:
+    - 1
+    - 2
+    text: Nothing, or mundane objects
+  - range: 3
+    text: An interesting item or clue
+  - range: 4
+    text: A useful tool, key, or device
+  - range: 5
+    text: Something valuable
+  - range: 6
+    text: Rare or special item
+- id: opse.exits
+  name: Total Exits
+  category: crawl
+  roll: d6
+  entries:
+  - range:
+    - 1
+    - 2
+    text: Dead end
+  - range:
+    - 3
+    - 4
+    text: 1 additional exit
+  - range:
+    - 5
+    - 6
+    text: 2 additional exits
+- id: opse.crawl-area
+  name: 'Building Crawl: New Area'
+  category: crawl
+  roll: d6
+  entries:
+  - range:
+    - 1
+    - 6
+    text: '{{table:opse.location}} · Encounter: {{table:opse.encounter}} · Object: {{table:opse.object}} · Exits: {{table:opse.exits}}'

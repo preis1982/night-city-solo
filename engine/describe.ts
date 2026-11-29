@@ -1,0 +1,86 @@
+import type { GameEvent, GameState } from './types'
+
+/** One-line, human/LLM-readable rendering of an engine event. */
+export function describeEvent(e: GameEvent, s?: GameState): string {
+  const npc = (id: string) => s?.npcs.find(n => n.id === id)?.name ?? id
+  const thread = (id: string) => s?.threads.find(t => t.id === id)?.title ?? id
+  switch (e.type) {
+    case 'CampaignStarted': return `Campaign "${e.name}" begins.`
+    case 'OracleYesNo': return `Oracle${e.question ? ` — "${e.question}"` : ''} (${e.likelihood}): ${e.answer}${e.modifier ? `, ${e.modifier}…` : ''} [d6 ${e.answerDie} vs ${e.threshold}+, mod ${e.modDie}]`
+    case 'OracleHow': return `How${e.question ? ` — "${e.question}"` : ''}: ${e.result} [d6 ${e.die}]`
+    case 'FocusDrawn': return `${cap(e.table)} focus: ${e.result} (${e.domain}) [${e.card}]`
+    case 'JokerDrawn': return 'Joker drawn! Deck reshuffled, random event incoming.'
+    case 'DeckShuffled': return `Deck shuffled (${e.reason}).`
+    case 'RandomEvent': return `Random event: ${e.action} (${e.actionDomain}) involving ${e.topic} (${e.topicDomain})`
+    case 'GmMove': return `GM ${e.kind} move: ${e.result} [d6 ${e.die}]`
+    case 'SceneOpened': return `Scene ${e.no} "${e.title}"${e.intent ? ` — intent: ${e.intent}` : ''}. Complication: ${e.complication}.${e.altered ? ` ALTERED: ${e.altered}.` : ''}`
+    case 'SceneClosed': return `Scene ${e.no} closed. Chaos ${e.chaosDelta >= 0 ? '+' : ''}${e.chaosDelta} → ${e.chaos}.`
+    case 'ChaosChanged': return `Chaos ${e.from} → ${e.to}.`
+    case 'ThreadAdded': return `New thread: ${e.title}`
+    case 'ThreadUpdated': return `Thread "${thread(e.id)}": ${e.status}, progress ${e.progress}${e.note ? ` — ${e.note}` : ''}`
+    case 'NpcAdded': return `New NPC: ${e.name}${e.role ? ` (${e.role})` : ''}`
+    case 'NpcNoted': return `${npc(e.id)}: ${e.note}`
+    case 'DiceRolled': return `${e.label ? `${e.label}: ` : ''}${e.expr} → ${e.total} [${e.rolls.join(', ')}]`
+    case 'TableRolled': return `${e.tableName}: ${e.text}${e.domain ? ` (${e.domain})` : ''}`
+    case 'OracleAsked': return `Oracle${e.question ? ` — "${e.question}"` : ''} (${e.likelihoodLabel}): ${e.result}${e.modifier ? ` ${e.modifier}` : ''} [${e.dice} ${e.roll}${e.modifierRoll ? `, mod ${e.modifierRoll}` : ''}]`
+    case 'NpcSpawned': return `Spawned ${e.names.join(', ')} (${e.tier}, ${e.hp} HP)`
+    case 'SettingsChanged': return `Oracle set to ${e.settings.oracle}.`
+    case 'PlayerActed': return `▶ ${e.text}`
+    case 'CheckRolled': return `${e.who} — ${e.skill} check${e.reason ? ` (${e.reason})` : ''}: ${e.stat} ${e.statValue} + ${e.skill} ${e.skillLevel}${e.penalty ? ` − ${e.penalty} (${e.penaltyWhy})` : ''}${e.bonus ? ` + ${e.bonus} (${e.bonusFrom})` : ''}${e.luck ? ` + ${e.luck} luck` : ''} + d10 ${e.d10}${e.rolls.length > 1 ? ` [${e.rolls.join(e.crit === 'success' ? '+' : '−')}]` : ''} = ${e.total} vs DV ${e.dv}${e.difficulty ? ` (${e.difficulty})` : ''} → ${e.success ? 'SUCCESS' : 'FAILURE'} by ${Math.abs(e.margin)}${e.crit ? `, critical ${e.crit}` : ''}`
+    case 'PcUpdated': return `Character sheet updated (${e.name}).`
+    case 'CombatStarted': return `FIGHT! Initiative: ${e.order.map(o => `${o.name} ${o.initiative}`).join(', ')}`
+    case 'TurnStarted': return `Round ${e.round}: ${e.name}'s turn`
+    case 'AttackRolled': {
+      const def = e.defense.kind === 'dv' ? `DV ${e.defense.dv} (${e.defense.band}${e.defense.cover ? ', cover' : ''})` : `evade ${e.defense.total}`
+      return `${e.attackerName} attacks ${e.targetName} with ${e.weapon}${e.aim === 'head' ? ' (aimed at the head)' : ''}: ${e.base}${e.penalty ? ` −${e.penalty}` : ''} + d10 ${e.d10} = ${e.total} vs ${def} → ${e.hit ? 'HIT' : 'MISS'}`
+    }
+    case 'DamageDealt': return `${e.targetName} takes ${e.hpLoss} damage (${e.dice} [${e.rolls.join(',')}] = ${e.raw} vs SP ${e.sp}${e.halvedArmor ? ' halved' : ''}${e.location === 'head' ? ', head ×2' : ''})${e.crit ? `, CRITICAL INJURY: ${e.crit}` : ''} → ${e.hpAfter}/${e.maxHp} HP, ${e.state}`
+    case 'Moved': return `${e.name}: ${e.from} → ${e.to}`
+    case 'TookCover': return `${e.name} takes cover`
+    case 'NpcDecision': return `${e.name} ${e.decision}`
+    case 'NpcFled': return `${e.name} breaks and runs!`
+    case 'DeathSave': return `Death save: d10 ${e.roll} vs ≤${e.target} → ${e.survived ? 'still breathing' : 'FLATLINED'}`
+    case 'CombatEnded': return `Fight over: ${e.outcome}`
+    case 'InjuryAdded': return `Critical injury: ${e.name}`
+    case 'SceneSummarized': return `Scene ${e.no} summary updated.`
+    case 'SceneDigested': return `(scene notes updated through turn ${e.throughTurn})`
+    case 'CyberInstalled': return `Installed ${e.name} (−${e.humanityLoss} Humanity)`
+    case 'HumanityChanged': return `Humanity ${e.amount >= 0 ? '+' : ''}${e.amount} → ${e.humanity}/${e.max} (${e.reason})`
+    case 'HumanityThreshold': return `Humanity: ${e.state.toUpperCase()}: ${e.text}`
+        case 'InfiltrationStarted': return `Infiltration: ${e.objective} (${e.security} security, ${e.stages} stages, ${e.guards} guards)`
+    case 'StealthAttempt': return `Stage ${e.stage} "${e.stageTitle}": ${e.approach} (${e.skill}) vs DV ${e.dv} → ${e.success ? 'SUCCESS' : 'FAILURE'}; alert ${e.alertBefore} → ${e.alertAfter}`
+    case 'StealthMoved': return `Creeps to (${e.to.x},${e.to.y})${e.exposed ? ' — in view of a guard' : ''}`
+    case 'Detection': return `${e.guardName} ${e.success ? 'looks right past you' : e.spotted ? 'SPOTS you' : 'notices something'} (Stealth ${e.total} vs DV ${e.dv})`
+    case 'Takedown': return `${e.success ? (e.lethal ? 'Silent kill' : 'Takedown') : 'Failed takedown'} on ${e.targetName}${e.fromBehind ? ' from behind' : ''}${e.saw.length ? `; seen by ${e.saw.join(', ')}` : ''}${e.heard.length ? `; heard by ${e.heard.join(', ')}` : ''}`
+    case 'BodyFound': return `${e.byName} finds ${e.bodyName}`
+    case 'Distraction': return e.success ? `Distraction works${e.drawn.length ? `: ${e.drawn.join(', ')} go to look` : ''}` : 'The distraction draws attention to you'
+    case 'GuardConvinced': return `${e.guardName} ${e.success ? (e.how === 'bribe' ? 'takes the money and looks away' : 'buys the story') : 'isn\'t buying it'}`
+        case 'StageCleared': return `Stage ${e.stage} cleared: ${e.title}${e.next ? ` · next: ${e.next}` : ''}`
+    case 'AlertChanged': return `Alert ${e.from} → ${e.to} (${e.level}): ${e.reason}`
+    case 'InfiltrationEnded': return e.outcome === 'done' ? `Objective reached: ${e.objective}` : e.outcome === 'aborted' ? `Infiltration abandoned: ${e.objective}` : `Infiltration blown: the guards know you're here`
+        case 'LuckSpent': return e.amount ? `Luck +${e.amount} on ${e.on} (${e.left} left)` : `Luck: ${e.on}`
+    case 'LuckRefilled': return `Luck refilled to ${e.luck}`
+    case 'IpAwarded': return `+${e.amount} IP (${e.reason}) → ${e.total}`
+    case 'Improved': return `${e.what}: ${e.from} → ${e.to} (−${e.cost} IP, ${e.ipLeft} left)`
+        case 'MoneyChanged': return `${e.amount > 0 ? '+' : ''}${e.amount}eb (${e.reason}) → ${e.balance}eb`
+    case 'ItemGained': return `Gained ${e.name}${e.qty > 1 ? ` ×${e.qty}` : ''} (${e.reason})`
+    case 'ItemLost': return `${e.reason === 'used' ? 'Used' : e.reason === 'sold' ? 'Sold' : 'Lost'} ${e.name}${e.qty > 1 ? ` ×${e.qty}` : ''}`
+    case 'ItemEquipped': return `Equipped ${e.name} (${e.detail})`
+    case 'DebtWarning': return `In debt: ${e.balance}eb (${e.reason})`
+        case 'MapSet': return e.source === 'saved' ? `Map: ${e.place ?? 'this place'} as you left it.` : `Map drawn${e.place ? ` for ${e.place}` : ''}: ${e.w}×${e.h}, ${e.features} features${e.notes?.length ? ` (${e.notes.length} prop${e.notes.length > 1 ? 's' : ''} moved aside to keep paths open)` : ''}.`
+    case 'TokenMoved': return `${e.name} moves (${e.from.x},${e.from.y}) → (${e.to.x},${e.to.y})`
+    case 'WorldCreated': return `World created: ${e.factions} factions, ${e.npcs} people, ${e.locations} places, ${e.threads} threads.`
+    case 'LocationEntered': return `${e.firstVisit ? 'Arrived for the first time at' : 'Back at'} ${e.name}`
+    case 'LocationAdded': return `New place: ${e.name}`
+    case 'LocationNoted': return `${e.name}: ${e.note}`
+    case 'NpcMet': return `Met ${e.name}`
+    case 'NpcUpdated': return `${e.name}: ${e.changes.join('; ')}`
+    case 'FactionUpdated': return `${e.name}: ${e.changes.join('; ')}`
+    case 'ThreadRevealed': return `New lead: ${e.title}`
+    case 'InjuryTreated': return `Treated: ${e.name}`
+    case 'Healed': return e.amount < 0 ? `First aid goes wrong: ${e.amount} HP (${e.hpAfter}/${e.maxHp})` : `${e.source === 'stabilized' ? 'Stabilized' : 'Healed'} +${e.amount} HP (${e.hpAfter}/${e.maxHp})`
+    case 'Rested': return `Rested ${e.days} day${e.days > 1 ? 's' : ''} (${e.from} → ${e.to}): +${e.hpGained} HP${e.armorRepaired ? ', armor repaired' : ''}${e.injuriesCleared.length ? `, healed: ${e.injuriesCleared.join(', ')}` : ''}`
+  }
+}
+
+const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1)

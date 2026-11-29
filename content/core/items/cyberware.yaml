@@ -1,0 +1,12 @@
+# Original cyberware for this app (CC-BY-SA 4.0). Names, prices (installed) and Humanity costs are house tuning.
+items:
+  - { id: cw-night-optics, name: Night Optics, kind: cyberware, price: 600, availability: everywhere, description: "Low-light and thermal overlay. +2 Perception.", cyber: { humanity: 1d6, skills: [{ skill: Perception, value: 2 }] } }
+  - { id: cw-target-link, name: Target Link, kind: cyberware, price: 1400, availability: specialist, description: "Palm jack + optic reticle. +2 Handgun and Shoulder Arms.", cyber: { humanity: 2d6, skills: [{ skill: Handgun, value: 2 }, { skill: Shoulder Arms, value: 2 }] } }
+  - { id: cw-dermal-mesh, name: Dermal Mesh, kind: cyberware, price: 1800, availability: specialist, description: "Woven armor under the skin. +3 body SP.", cyber: { humanity: 2d6, armorBody: 3 } }
+  - { id: cw-skull-plate, name: Skull Plate, kind: cyberware, price: 1200, availability: specialist, description: "Plated cranium. +3 head SP.", cyber: { humanity: 1d6+1, armorHead: 3 } }
+  - { id: cw-arm-blades, name: Arm Blades, kind: cyberware, price: 1100, availability: street, description: "Retractable forearm blades. A 3d6 melee weapon that is always with you.", cyber: { humanity: 2d6, weapon: { name: Arm Blades, skill: Melee Weapon, damage: 3d6, rof: 2, class: melee } } }
+  - { id: cw-pain-gate, name: Pain Gate, kind: cyberware, price: 1600, availability: street, description: "Filters pain signals. Ignore the seriously-wounded penalty.", cyber: { humanity: 3d6, ignoreWoundPenalty: true } }
+  - { id: cw-reflex-wire, name: Reflex Wiring, kind: cyberware, price: 3500, availability: rare, description: "Rewired nervous system. +1 REF.", cyber: { humanity: 3d6, stat: { stat: REF, value: 1 } } }
+  - { id: cw-lie-sense, name: Lie Sense Implant, kind: cyberware, price: 800, availability: specialist, description: "Reads micro-tremors in voices. +2 Human Perception.", cyber: { humanity: 1d6, skills: [{ skill: Human Perception, value: 2 }] } }
+  - { id: cw-neural-jacks, name: Neural Jacks, kind: cyberware, price: 400, availability: everywhere, description: "Interface ports behind the ear. +2 Electronics/Security Tech.", cyber: { humanity: 1d6, skills: [{ skill: Electronics/Security Tech, value: 2 }] } }
+  - { id: cw-grip-pads, name: Grip Pads, kind: cyberware, price: 500, availability: street, description: "Microsuction palms and soles. +2 Athletics.", cyber: { humanity: 1d6, skills: [{ skill: Athletics, value: 2 }] } }

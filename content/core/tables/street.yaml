@@ -1,0 +1,96 @@
+# Original tables for this app (CC-BY-SA 4.0).
+tables:
+  - id: street.encounter
+    name: Street Encounter (Combat Zone)
+    category: encounter
+    roll: 2d6
+    entries:
+      - { range: [2, 3], text: "Ambush in a choke point: {{spawn:gang-lieutenant}} and {{spawn:street-punk x1d6+1}}" }
+      - { range: 4, text: "A shakedown at a makeshift checkpoint: {{spawn:gang-enforcer x1d6}}" }
+      - { range: 5, text: "Dirty cops looking for a payday: {{spawn:dirty-cop x2}}" }
+      - { range: 6, text: "Someone is following you. {{table:street.npc-mood}} and keeping their distance." }
+      - { range: [7, 8], text: "Street life: {{table:street.scene-detail}}" }
+      - { range: 9, text: "A desperate local asks for help. They want to {{table:opse.npc-goal}}." }
+      - { range: 10, text: "Corp security escorting something valuable: {{spawn:corp-security x1d6+1}}" }
+      - { range: 11, text: "A netrunner is ghosting the local cams. {{spawn:street-netrunner}}" }
+      - { range: 12, text: "Sirens, screams, gunfire: {{spawn:cyberpsycho}} is loose two blocks away." }
+
+  - id: street.scene-detail
+    name: Street Scene Detail
+    category: scene
+    roll: d10
+    entries:
+      - { range: 1, text: "A dead vending machine someone keeps kicking anyway" }
+      - { range: 2, text: "Acid rain hissing on a sheet-metal awning" }
+      - { range: 3, text: "A holo-ad glitching between two faces" }
+      - { range: 4, text: "Kids racing scrap drones through the alleys" }
+      - { range: 5, text: "A food cart selling kibble skewers at outrageous prices" }
+      - { range: 6, text: "A burned-out car turned into a shrine" }
+      - { range: 7, text: "A braindance junkie twitching in a doorway" }
+      - { range: 8, text: "Graffiti tagging a gang's new border" }
+      - { range: 9, text: "A trauma-response AV screaming overhead" }
+      - { range: 10, text: "A power cut: half the block goes dark" }
+
+  - id: street.npc-mood
+    name: NPC Mood
+    category: npc
+    roll: d6
+    entries:
+      - { range: 1, text: "Hostile" }
+      - { range: 2, text: "Suspicious" }
+      - { range: 3, text: "Distracted" }
+      - { range: 4, text: "Neutral, all business" }
+      - { range: 5, text: "Friendly, but wants something" }
+      - { range: 6, text: "Genuinely helpful" }
+
+  - id: street.gig-client
+    name: "Gig: Client"
+    category: gig
+    roll: d6
+    entries:
+      - { range: 1, text: "A fixer with a reputation to protect" }
+      - { range: 2, text: "A corp mid-manager working off the books" }
+      - { range: 3, text: "A gang boss who doesn't trust their own people" }
+      - { range: 4, text: "A desperate civilian with everything to lose" }
+      - { range: 5, text: "A media chasing a story" }
+      - { range: 6, text: "An anonymous voice on a burner line" }
+  - id: street.gig-job
+    name: "Gig: Job"
+    category: gig
+    roll: d6
+    entries:
+      - { range: 1, text: "Retrieve a package before someone else does" }
+      - { range: 2, text: "Protect someone for one night" }
+      - { range: 3, text: "Steal data from a secured location" }
+      - { range: 4, text: "Find a missing person" }
+      - { range: 5, text: "Send a message (violently)" }
+      - { range: 6, text: "Deliver something, no questions asked" }
+  - id: street.gig-twist
+    name: "Gig: Twist"
+    category: gig
+    roll: d6
+    entries:
+      - { range: 1, text: "The client is lying about the target" }
+      - { range: 2, text: "A rival crew has the same job" }
+      - { range: 3, text: "The target is someone you know" }
+      - { range: 4, text: "It's a setup to get rid of you" }
+      - { range: 5, text: "The payment is hot: someone wants it back" }
+      - { range: 6, text: "No twist… yet" }
+  - id: street.gig
+    name: Gig Generator
+    category: gig
+    roll: d6
+    entries:
+      - { range: [1, 6], text: "Client: {{table:street.gig-client}} · Job: {{table:street.gig-job}} · Twist: {{table:street.gig-twist}} · Pay: {{roll:2d6}}00eb each" }
+
+  - id: street.pockets
+    name: What's In Their Pockets
+    category: loot
+    roll: d6
+    entries:
+      - { range: 1, text: "Nothing but lint and a cracked agent" }
+      - { range: 2, text: "{{eb:2d6x10}} in loose scrip" }
+      - { range: 3, text: "A {{item:stim}} and {{eb:1d6x10}}" }
+      - { range: 4, text: "A {{item:corp-keycard}} with the logo scratched off" }
+      - { range: 5, text: "A box of {{item:ammo-pistol}} and {{eb:1d6x10}}" }
+      - { range: 6, text: "A {{item:data-chip}} with a name and an address, and {{eb:3d6x10}}" }

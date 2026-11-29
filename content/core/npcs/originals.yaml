@@ -1,0 +1,358 @@
+# Original enemy templates for this app (CC-BY-SA 4.0). HP = 10 + 5 x ceil((BODY+WILL)/2).
+npcs:
+- id: street-punk
+  name: Street Punk
+  tier: mook
+  description: Underfed, overconfident, armed with whatever they could steal.
+  stats:
+    INT: 4
+    REF: 5
+    DEX: 5
+    TECH: 3
+    COOL: 4
+    WILL: 3
+    LUCK: 3
+    MOVE: 5
+    BODY: 4
+    EMP: 3
+  hp: 30
+  armor:
+    head: 0
+    body: 4
+  skills:
+    Handgun: 9
+    Melee Weapon: 9
+    Evasion: 7
+    Perception: 6
+    Brawling: 8
+  weapons:
+  - &id001
+    name: Heavy Pistol
+    skill: Handgun
+    damage: 3d6
+    rof: 2
+    magazine: 8
+  - &id003
+    name: Knife
+    skill: Melee Weapon
+    damage: 1d6
+    rof: 2
+  cyberware: []
+  gear:
+  - Leather jacket
+  behavior:
+  - aggressive
+  - flees_when_seriously_wounded
+  loot: '{{table:street.pockets}}'
+- id: gang-enforcer
+  name: Gang Enforcer
+  tier: mook
+  description: Muscle for a local gang. Paid in respect and painkillers.
+  stats:
+    INT: 4
+    REF: 6
+    DEX: 6
+    TECH: 3
+    COOL: 5
+    WILL: 5
+    LUCK: 3
+    MOVE: 5
+    BODY: 7
+    EMP: 3
+  hp: 40
+  armor:
+    head: 7
+    body: 7
+  skills:
+    Handgun: 11
+    Shoulder Arms: 10
+    Melee Weapon: 11
+    Brawling: 11
+    Evasion: 9
+    Perception: 7
+    Intimidation: 9
+  weapons:
+  - &id002
+    name: Very Heavy Pistol
+    skill: Handgun
+    damage: 4d6
+    rof: 1
+    magazine: 8
+  - name: Club
+    skill: Melee Weapon
+    damage: 2d6
+    rof: 2
+  cyberware:
+  - Neural Link
+  gear:
+  - Kevlar vest
+  behavior:
+  - aggressive
+  - fights_in_groups
+  loot: '{{table:street.pockets}}'
+- id: dirty-cop
+  name: Dirty Cop
+  tier: mook
+  description: A badge, a grudge, and a side business.
+  stats:
+    INT: 5
+    REF: 6
+    DEX: 5
+    TECH: 4
+    COOL: 6
+    WILL: 5
+    LUCK: 3
+    MOVE: 5
+    BODY: 6
+    EMP: 4
+  hp: 40
+  armor:
+    head: 11
+    body: 11
+  skills:
+    Handgun: 12
+    Shoulder Arms: 11
+    Brawling: 9
+    Evasion: 9
+    Perception: 9
+    Interrogation: 10
+    Intimidation: 10
+  weapons:
+  - *id001
+  - &id004
+    name: Shotgun
+    skill: Shoulder Arms
+    damage: 5d6
+    rof: 1
+    magazine: 4
+  cyberware: []
+  gear:
+  - Light armorjack
+  - Handcuffs
+  - Badge
+  behavior:
+  - uses_cover
+  - flees_at_half_hp_or_crit
+  loot: '{{table:street.pockets}}'
+- id: corp-security
+  name: Corporate Security
+  tier: mook
+  description: Well-equipped, poorly paid, following protocol to the letter.
+  stats:
+    INT: 5
+    REF: 6
+    DEX: 6
+    TECH: 4
+    COOL: 5
+    WILL: 5
+    LUCK: 3
+    MOVE: 6
+    BODY: 6
+    EMP: 4
+  hp: 40
+  armor:
+    head: 11
+    body: 11
+  skills:
+    Shoulder Arms: 12
+    Handgun: 12
+    Brawling: 10
+    Evasion: 10
+    Perception: 10
+    Tactics: 8
+  weapons:
+  - name: SMG
+    skill: Handgun
+    damage: 2d6
+    rof: 1
+    magazine: 30
+    notes: Autofire capable
+  - *id001
+  cyberware:
+  - Cyberaudio Suite
+  - Radio Link
+  gear:
+  - Light armorjack
+  - Agent
+  - Keycard
+  behavior:
+  - uses_cover
+  - calls_backup
+  loot: '{{table:street.pockets}}'
+- id: gang-lieutenant
+  name: Gang Lieutenant
+  tier: lieutenant
+  description: Ambitious, chromed, and one bad night away from running the gang.
+  stats:
+    INT: 6
+    REF: 7
+    DEX: 7
+    TECH: 4
+    COOL: 7
+    WILL: 6
+    LUCK: 5
+    MOVE: 6
+    BODY: 7
+    EMP: 4
+  hp: 45
+  armor:
+    head: 11
+    body: 11
+  skills:
+    Handgun: 14
+    Shoulder Arms: 13
+    Melee Weapon: 14
+    Brawling: 12
+    Evasion: 12
+    Perception: 10
+    Intimidation: 13
+    Tactics: 10
+  weapons:
+  - *id002
+  - name: Heavy Melee Weapon
+    skill: Melee Weapon
+    damage: 3d6
+    rof: 2
+  cyberware:
+  - Neural Link
+  - Sandevistan
+  - Cybereye (Low Light/IR/UV)
+  gear:
+  - Light armorjack
+  behavior:
+  - leads
+  - retreats_to_regroup
+  loot: '{{table:street.pockets}}'
+- id: street-netrunner
+  name: Street Netrunner
+  tier: lieutenant
+  description: Twitchy, sleep-deprived, plugged into something they shouldn't be.
+  stats:
+    INT: 8
+    REF: 6
+    DEX: 6
+    TECH: 7
+    COOL: 5
+    WILL: 5
+    LUCK: 4
+    MOVE: 5
+    BODY: 4
+    EMP: 5
+  hp: 35
+  armor:
+    head: 4
+    body: 7
+  skills:
+    Interface: 6
+    Electronics/Security Tech: 13
+    Handgun: 10
+    Evasion: 8
+    Perception: 12
+    Basic Tech: 12
+  weapons:
+  - *id001
+  cyberware:
+  - Neural Link
+  - Interface Plugs
+  gear:
+  - Cyberdeck
+  - Virtuality goggles
+  behavior:
+  - avoids_melee
+  - hacks_cameras_and_turrets
+  loot: '{{table:street.pockets}}'
+- id: chrome-merc
+  name: Chromed Mercenary
+  tier: miniboss
+  description: A professional who costs more than the building they guard.
+  stats:
+    INT: 6
+    REF: 8
+    DEX: 7
+    TECH: 5
+    COOL: 7
+    WILL: 7
+    LUCK: 5
+    MOVE: 7
+    BODY: 8
+    EMP: 3
+  hp: 50
+  armor:
+    head: 12
+    body: 12
+  skills:
+    Shoulder Arms: 16
+    Handgun: 15
+    Melee Weapon: 14
+    Brawling: 14
+    Evasion: 14
+    Perception: 13
+    Tactics: 12
+    Athletics: 12
+  weapons:
+  - name: Assault Rifle
+    skill: Shoulder Arms
+    damage: 5d6
+    rof: 1
+    magazine: 25
+    notes: Autofire capable
+  - *id002
+  - *id003
+  cyberware:
+  - Neural Link
+  - Kerenzikov
+  - Cyberarm with Popup Grenade Launcher
+  - Subdermal Armor
+  gear:
+  - Medium armorjack
+  behavior:
+  - uses_cover
+  - flanks
+  - targets_weakest
+  loot: '{{table:street.pockets}}'
+- id: cyberpsycho
+  name: Cyberpsycho
+  tier: boss
+  description: More machine than person, and none of it is listening anymore.
+  stats:
+    INT: 4
+    REF: 8
+    DEX: 8
+    TECH: 4
+    COOL: 8
+    WILL: 8
+    LUCK: 4
+    MOVE: 7
+    BODY: 10
+    EMP: 0
+  hp: 55
+  armor:
+    head: 14
+    body: 14
+  skills:
+    Melee Weapon: 16
+    Brawling: 16
+    Shoulder Arms: 14
+    Handgun: 14
+    Evasion: 14
+    Athletics: 14
+    Perception: 10
+  weapons:
+  - name: Cyberclaws
+    skill: Melee Weapon
+    damage: 2d6
+    rof: 2
+    notes: Cyberware
+  - *id004
+  - *id002
+  cyberware:
+  - Sandevistan
+  - Subdermal Armor
+  - Cyberclaws
+  - Pain Editor
+  - Grip Feet
+  gear: []
+  behavior:
+  - berserk
+  - never_flees
+  loot: '{{table:street.pockets}}'

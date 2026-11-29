@@ -1,0 +1,17 @@
+services:
+  cyberpunk-solo:
+    build: .
+    image: cyberpunk-solo:latest
+    container_name: cyberpunk-solo
+    restart: unless-stopped
+    ports:
+      - "3030:3000"
+    environment:
+      # On the media server you can point at the ollama container directly if both share a network.
+      NUXT_OLLAMA_URL: ${NUXT_OLLAMA_URL:-http://192.168.1.160:11434}
+      NUXT_OLLAMA_MODEL: ${NUXT_OLLAMA_MODEL:-qwen3.5:9b}
+      NUXT_OLLAMA_NUM_CTX: ${NUXT_OLLAMA_NUM_CTX:-16384}
+    volumes:
+      - ./data:/data
+      # your private packs (homebrew tables etc.); writable so the Import tab can save
+      - ./content/private:/app/content/private

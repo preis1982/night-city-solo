@@ -1,0 +1,641 @@
+<script setup lang="ts">
+import type { Action } from '~~/engine/dispatch'
+import type { GameEvent, GameState } from '~~/engine/types'
+import type { ContentSummary } from '~/components/CompendiumPanel.vue'
+
+interface LogEntry { turn: number, sceneNo: number | null, action: { type: string }, events: GameEvent[], narration: string[] }
+
+const health = ref<{ ollama: { ok: boolean, model: string, url: string, error?: string } } | null>(null)
+const campaigns = ref<{ id: string, name: string }[]>([])
+const currentId = ref<string | null>(null)
+const state = ref<GameState | null>(null)
+const log = ref<LogEntry[]>([])
+const busy = ref(false)
+const narrating = ref(false)
+const thinking = ref(false)
+const gmNote = ref<{ assessment: string, failed: string[], planMs?: number } | null>(null)
+const error = ref('')
+
+const question = ref('')
+const playerText = ref('')
+const sceneTitle = ref('')
+const sceneIntent = ref('')
+const sceneSummary = ref('')
+const newThread = ref('')
+const newNpc = ref('')
+const newNpcRole = ref('')
+const diceExpr = ref('2d6')
+const newCampaign = ref('')
+const logEl = ref<HTMLElement>()
+const content = ref<ContentSummary | null>(null)
+const view = ref<'play' | 'journal' | 'world'>('play')
+const showNew = ref(false)
+const newPitch = ref('')
+const buildWorld = ref(true)
+const building = ref('')
+const reveal = ref<{ id: string, name: string, pitch: string, premise: string, opening: string, threads: string[], people: string[] } | null>(null)
+const worldRef = ref<{ load: () => Promise<void> } | null>(null)
+const here = computed(() => state.value?.locations?.find(l => l.id === state.value?.locationId) ?? null)
+const session = ref<{ no: number, title: string, startedTurn: number } | null>(null)
+const memory = ref<{ story: string, previously: string }>({ story: '', previously: '' })
+const memoryBusy = ref('')
+
+async function loadContent(reload = false) {
+  content.value = await $fetch<ContentSummary>('/api/content', { query: reload ? { reload: '1' } : {} })
+}
+const currentOracle = computed(() => content.value?.oracles.find(o => o.id === state.value?.settings?.oracle) ?? content.value?.oracles[0])
+const npcName = (id: string) => content.value?.npcs.find(n => n.id === id)?.name ?? id
+
+async function loadCampaigns() {
+  campaigns.value = await $fetch('/api/campaigns')
+}
+async function open(id: string) {
+  currentId.value = id
+  localStorage.setItem('campaign', id)
+  const c = await $fetch<{ state: GameState, log: LogEntry[], session: typeof session.value, memory: typeof memory.value }>(`/api/campaigns/${id}`)
+  state.value = c.state
+  log.value = c.log
+  session.value = c.session
+  memory.value = c.memory
+  scrollDown()
+}
+async function create() {
+  if (!newCampaign.value.trim()) return
+  const name = newCampaign.value.trim()
+  const pitch = newPitch.value.trim()
+  error.value = ''
+  const c = await $fetch<{ id: string }>('/api/campaigns', { method: 'POST', body: { name } })
+  if (buildWorld.value) {
+    const ok = await generate(c.id, name, pitch)
+    if (!ok) return
+  }
+  newCampaign.value = ''
+  newPitch.value = ''
+  showNew.value = false
+  await loadCampaigns()
+  await open(c.id)
+}
+
+/** GM builds plot, threads, people, factions and places, then opens the first scene (~1–2 min). */
+async function generate(id: string, name: string, pitch: string) {
+  building.value = 'The GM is building your world: cast and map, then plot and side threads, then the opening scene… (~1–2 min)'
+  try {
+    const r = await $fetch<{ state: GameState, narration: string }>(`/api/campaigns/${id}/world/generate`, { method: 'POST', body: { pitch }, timeout: 600_000 })
+    const s = r.state
+    reveal.value = {
+      id, name, pitch,
+      premise: s.world?.premise ?? '',
+      opening: `${s.scene?.title ?? ''} — ${s.scene?.intent ?? ''}`,
+      threads: s.threads.filter(t => t.known !== false).map(t => `${t.kind === 'main' ? '★ ' : ''}${t.title}`),
+      people: s.npcs.filter(n => n.known).map(n => `${n.name}${n.role ? ` (${n.role})` : ''}`),
+    }
+    await loadCampaigns()
+    await open(id)
+    return true
+  }
+  catch (e: any) {
+    error.value = `World generation failed: ${e?.data?.statusMessage ?? e.message}. The campaign was created without a world; try Reroll.`
+    reveal.value = { id, name, pitch, premise: '', opening: '', threads: [], people: [] }
+    await loadCampaigns()
+    return false
+  }
+  finally { building.value = '' }
+}
+
+/** Throw this world away and build a new one with the same name and pitch. */
+async function reroll() {
+  if (!reveal.value) return
+  const { id, name, pitch } = reveal.value
+  await $fetch(`/api/campaigns/${id}`, { method: 'DELETE' })
+  reveal.value = null
+  const c = await $fetch<{ id: string }>('/api/campaigns', { method: 'POST', body: { name } })
+  await generate(c.id, name, pitch)
+}
+
+async function deleteCampaign() {
+  if (!currentId.value || !confirm('Delete this campaign permanently (log, sessions, everything)?')) return
+  await $fetch(`/api/campaigns/${currentId.value}`, { method: 'DELETE' })
+  localStorage.removeItem('campaign')
+  currentId.value = null
+  state.value = null
+  await loadCampaigns()
+}
+
+/** GM sketches a tactical map for the current scene. */
+async function drawMap(mode: 'auto' | 'reseed' | 'resketch' = 'auto') {
+  if (!currentId.value) return
+  memoryBusy.value = mode === 'reseed' ? 'rebuilding the layout…' : 'the GM is describing the place…'
+  error.value = ''
+  try {
+    await $fetch(`/api/campaigns/${currentId.value}/scenes/map`, { method: 'POST', body: { mode } })
+    await open(currentId.value)
+  }
+  catch (e: any) { error.value = `Map: ${e?.data?.statusMessage ?? e.message}` }
+  finally { memoryBusy.value = '' }
+}
+
+/** The GM plans an infiltration of this place (~10 s) and it begins. */
+async function sneakIn() {
+  if (!currentId.value) return
+  const objective = prompt('What do you want to do in there? (leave empty and the GM picks something fitting)') ?? null
+  if (objective === null) return
+  memoryBusy.value = 'the GM is casing the place…'
+  error.value = ''
+  try {
+    await $fetch(`/api/campaigns/${currentId.value}/stealth/start`, { method: 'POST', body: { objective: objective.trim() || undefined } })
+    await open(currentId.value)
+    await narrateLatest()
+  }
+  catch (e: any) { error.value = `Infiltration: ${e?.data?.statusMessage ?? e.message}` }
+  finally { memoryBusy.value = '' }
+}
+
+/** Travel from the World tab: the engine moves you, then the GM narrates the arrival as a normal turn. */
+async function travel(l: { id: string, name: string }) {
+  view.value = 'play'
+  playerText.value = `I head to ${l.name}.`
+  await gmTurn()
+  worldRef.value?.load()
+}
+
+async function act(action: Action, narrate = false) {
+  if (!currentId.value) return
+  busy.value = true
+  error.value = ''
+  try {
+    const r = await $fetch<{ state: GameState, turn: number, events: GameEvent[] }>(`/api/campaigns/${currentId.value}/action`, { method: 'POST', body: action })
+    state.value = r.state
+    log.value.push({ turn: r.turn, sceneNo: r.state.scene?.no ?? null, action, events: r.events, narration: [] })
+    scrollDown()
+    if (narrate) await narrateLatest()
+  }
+  catch (e: any) { error.value = e?.data?.statusMessage ?? e.message }
+  finally { busy.value = false }
+}
+
+async function narrateLatest(text?: string) {
+  if (!currentId.value) return
+  narrating.value = true
+  error.value = ''
+  try {
+    const r = await $fetch<{ turn: number, text: string }>(`/api/campaigns/${currentId.value}/narrate`, { method: 'POST', body: { playerText: text } })
+    const entry = log.value.findLast(l => l.turn === r.turn)
+    entry?.narration.push(r.text)
+    scrollDown()
+  }
+  catch (e: any) { error.value = `Narrator: ${e?.data?.statusMessage ?? e.message}` }
+  finally { narrating.value = false }
+}
+
+async function undo() {
+  if (!currentId.value || !confirm('Undo the last turn?')) return
+  await $fetch(`/api/campaigns/${currentId.value}/undo`, { method: 'POST' })
+  await open(currentId.value)
+}
+
+const ask = (likelihood: string) => act({ type: 'oracle.ask', question: question.value, likelihood }, autoNarrate.value).then(() => (question.value = ''))
+const autoNarrate = ref(true)
+
+/** Main loop: you describe, the GM decides the rolls, the engine rolls, the narrator describes. */
+const showInspector = ref(false)
+const focusedNpc = ref<string | null>(null)
+/** Highlight someone in the NPC list / fight tracker and scroll to them. */
+function focusNpc(id: string) {
+  if (id === 'pc') return
+  focusedNpc.value = id
+  nextTick(() => document.getElementById(`npc-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
+  setTimeout(() => { if (focusedNpc.value === id) focusedNpc.value = null }, 4000)
+}
+/** Run a turn from a map menu choice: exact actions, still narrated and bookkept. */
+async function menuTurn(choice: { text: string, actions?: Action[] }) {
+  playerText.value = choice.text
+  await gmTurn(choice.actions)
+}
+const cyberware = computed(() => Object.fromEntries((content.value?.npcs ?? []).map(n => [n.id, n.cyberware])))
+
+async function gmTurn(chosen?: Action[]) {
+  const text = playerText.value.trim()
+  if (!text || !currentId.value || thinking.value) return
+  playerText.value = ''
+  thinking.value = true
+  error.value = ''
+  gmNote.value = null
+  // show the player's line immediately
+  log.value.push({ turn: -1, sceneNo: null, action: { type: 'player.act' }, events: [{ type: 'PlayerActed', text }], narration: [] })
+  scrollDown()
+  try {
+    const r = await $fetch<{ state: GameState, entries: LogEntry[], gm: { assessment: string, failed: string[], planMs?: number }, narration: { text: string } | null }>(
+      `/api/campaigns/${currentId.value}/turn`, { method: 'POST', body: { text, actions: chosen } })
+    log.value = log.value.filter(l => l.turn !== -1)
+    log.value.push(...r.entries)
+    state.value = r.state
+    gmNote.value = r.gm
+    if (!session.value) session.value = (await $fetch<{ session: typeof session.value }>(`/api/campaigns/${currentId.value}`)).session
+    const last = log.value.at(-1)
+    if (r.narration && last && !last.narration.includes(r.narration.text)) last.narration.push(r.narration.text)
+    scrollDown()
+  }
+  catch (e: any) {
+    log.value = log.value.filter(l => l.turn !== -1)
+    playerText.value = text
+    error.value = `GM: ${e?.data?.statusMessage ?? e.message}`
+  }
+  finally { thinking.value = false }
+}
+
+/** Undo everything since (and including) your last action. */
+async function undoTurn() {
+  if (!currentId.value || !state.value) return
+  const lastPlayer = log.value.findLast(l => l.events.some(e => e.type === 'PlayerActed'))
+  const steps = lastPlayer ? state.value.turn - lastPlayer.turn + 1 : 1
+  if (!confirm(`Undo your last action (${steps} engine step${steps > 1 ? 's' : ''})?`)) return
+  for (let i = 0; i < steps; i++) await $fetch(`/api/campaigns/${currentId.value}/undo`, { method: 'POST' })
+  await open(currentId.value)
+}
+
+function openScene() {
+  if (!sceneTitle.value.trim()) return
+  act({ type: 'scene.open', title: sceneTitle.value.trim(), intent: sceneIntent.value.trim() }, autoNarrate.value)
+  sceneTitle.value = ''
+  sceneIntent.value = ''
+}
+/** Close the scene; a blank summary is written by the GM from the scene's log. */
+async function closeScene(chaosDelta: -1 | 0 | 1) {
+  if (!currentId.value) return
+  memoryBusy.value = sceneSummary.value.trim() ? 'closing scene…' : 'the GM is writing the scene summary…'
+  error.value = ''
+  try {
+    await $fetch(`/api/campaigns/${currentId.value}/scenes/close`, { method: 'POST', body: { chaosDelta, summary: sceneSummary.value.trim() || undefined } })
+    sceneSummary.value = ''
+    await open(currentId.value)
+  }
+  catch (e: any) { error.value = e?.data?.statusMessage ?? e.message }
+  finally { memoryBusy.value = '' }
+}
+
+const sessionTurns = computed(() => session.value && state.value ? state.value.turn - session.value.startedTurn : 0)
+async function startSession() {
+  if (!currentId.value) return
+  await $fetch(`/api/campaigns/${currentId.value}/sessions/start`, { method: 'POST', body: {} })
+  await open(currentId.value)
+}
+async function endSession() {
+  if (!currentId.value || !confirm('End this session? The GM will write a recap and update the story so far (~20–40 s).')) return
+  memoryBusy.value = 'the GM is writing the session recap…'
+  error.value = ''
+  try {
+    await $fetch(`/api/campaigns/${currentId.value}/sessions/end`, { method: 'POST' })
+    await open(currentId.value)
+    view.value = 'journal'
+  }
+  catch (e: any) { error.value = e?.data?.statusMessage ?? e.message }
+  finally { memoryBusy.value = '' }
+}
+
+function scrollDown() {
+  nextTick(() => logEl.value?.scrollTo({ top: logEl.value.scrollHeight, behavior: 'smooth' }))
+}
+
+const openThreads = computed(() => state.value?.threads.filter(t => t.status === 'open') ?? [])
+
+onMounted(async () => {
+  health.value = await $fetch('/api/health').catch(() => null) as any
+  await loadContent()
+  await loadCampaigns()
+  const last = localStorage.getItem('campaign')
+  if (last && campaigns.value.some(c => c.id === last)) await open(last)
+})
+</script>
+
+<template>
+  <div class="app">
+    <header class="top">
+      <h1><span class="neon">NIGHT CITY</span> SOLO</h1>
+      <div class="row">
+        <select :value="currentId ?? ''" @change="open(($event.target as HTMLSelectElement).value)">
+          <option value="" disabled>— campaign —</option>
+          <option v-for="c in campaigns" :key="c.id" :value="c.id">{{ c.name }}</option>
+        </select>
+        <button title="new campaign" @click="showNew = !showNew">+ new</button>
+        <button v-if="currentId" class="small" title="delete this campaign" @click="deleteCampaign">🗑</button>
+      </div>
+      <div v-if="state" class="row tabs">
+        <button :class="{ on: view === 'play' }" @click="view = 'play'">Play</button>
+        <button :class="{ on: view === 'world' }" @click="view = 'world'">World</button>
+        <button :class="{ on: view === 'journal' }" @click="view = 'journal'">Journal</button>
+      </div>
+      <NuxtLink to="/maps" class="maplab" title="the GM invents a random scene and draws it">map lab</NuxtLink>
+      <div class="status" :class="health?.ollama.ok ? 'ok' : 'bad'" :title="health?.ollama.error ?? health?.ollama.url">
+        ● {{ health?.ollama.model ?? 'ollama' }}
+      </div>
+    </header>
+
+    <!-- new campaign / world reveal -->
+    <div v-if="showNew || building || reveal" class="overlay">
+      <div class="panel stack newcamp">
+        <template v-if="building">
+          <h2>Building the world</h2>
+          <p class="pulse">{{ building }}</p>
+        </template>
+        <template v-else-if="reveal">
+          <h2>{{ reveal.name }}</h2>
+          <template v-if="reveal.premise">
+            <p class="prose">{{ reveal.premise }}</p>
+            <div class="small"><span class="dim">You start:</span> {{ reveal.opening }}</div>
+            <div class="small"><span class="dim">Threads you know about:</span> {{ reveal.threads.join(' · ') }}</div>
+            <div class="small"><span class="dim">People you know:</span> {{ reveal.people.join(' · ') || '—' }}</div>
+            <div class="dim small">More threads, the big bad and everyone's secrets are hidden. Peek in the World tab with “GM spoilers”.</div>
+          </template>
+          <div v-if="error" class="error small">{{ error }}</div>
+          <div class="row">
+            <button class="primary" :disabled="!reveal.premise" @click="reveal = null; view = 'play'">Play</button>
+            <button title="discard and generate a new world" @click="reroll">Reroll</button>
+            <button v-if="!reveal.premise" @click="reveal = null">Close</button>
+          </div>
+        </template>
+        <template v-else>
+          <h2>New campaign</h2>
+          <input v-model="newCampaign" placeholder="campaign name" @keyup.enter="create">
+          <textarea v-model="newPitch" rows="3" placeholder="optional pitch for the GM: themes, tone, a hook (e.g. 'a missing courier, a stolen prototype implant, noir')" />
+          <label class="small"><input v-model="buildWorld" type="checkbox"> GM builds the world (plot, big bad, side threads, people, places), ~1–2 min</label>
+          <div class="row"><button class="primary" :disabled="!newCampaign.trim()" @click="create">Create</button><button @click="showNew = false">Cancel</button></div>
+        </template>
+      </div>
+    </div>
+
+    <ContextInspector v-if="showInspector && currentId" :campaign-id="currentId" @close="showInspector = false" />
+
+    <main v-if="state && view === 'world' && currentId" class="journalwrap">
+      <WorldView ref="worldRef" :campaign-id="currentId" :busy="busy || thinking" :in-combat="!!state.combat" @act="(a) => act(a)" @travel="travel" />
+    </main>
+
+    <main v-else-if="state && view === 'journal' && currentId" class="journalwrap">
+      <JournalView :campaign-id="currentId" @changed="open(currentId)" />
+    </main>
+
+    <main v-else-if="state" class="grid">
+      <!-- left: character + scene + manual tools -->
+      <section class="stack col-left">
+        <CharacterPanel :pc="state.pc" :busy="busy" @act="act($event)" />
+        <CollapsiblePanel id="scene" title="Scene">
+          <template #summary>
+            <span v-if="state.scene" class="sumtext">#{{ state.scene.no }} {{ state.scene.title }}</span>
+          </template>
+          <div class="sline small">
+            <template v-if="session">
+              <span><b>Session {{ session.no }}</b> <span class="dim">· {{ sessionTurns }} turns</span></span>
+              <button class="mini" :disabled="!!memoryBusy || thinking" @click="endSession">end session</button>
+            </template>
+            <template v-else>
+              <span class="dim">No session running</span>
+              <button class="mini primary" @click="startSession">start session</button>
+            </template>
+          </div>
+          <details v-if="memory.previously && sessionTurns < 3" open class="prev">
+            <summary class="small dim">Previously…</summary>
+            <p>{{ memory.previously }}</p>
+          </details>
+          <div v-if="memoryBusy" class="small dim pulse">{{ memoryBusy }}</div>
+
+          <template v-if="state.scene">
+            <div class="scenebox">
+              <div><b>{{ state.scene.title }}</b></div>
+              <div v-if="state.scene.intent" class="dim small">goal: {{ state.scene.intent }}</div>
+              <div v-if="here" class="small">📍 {{ here.name }} <span class="dim">{{ here.district }}</span></div>
+              <div class="small warnline">⚠ {{ state.scene.complication }}</div>
+              <div v-if="state.scene.altered" class="small neon">↯ {{ state.scene.altered }}</div>
+            </div>
+            <div class="row">
+              <button v-if="!state.combat && state.stealth?.status !== 'active'" class="mini" :disabled="busy || thinking || !!memoryBusy" title="the GM plans a stealth infiltration of this place" @click="sneakIn">🕶 sneak in…</button>
+            </div>
+            <details class="closer">
+              <summary class="small dim">close scene…</summary>
+              <textarea v-model="sceneSummary" rows="2" placeholder="summary (leave blank and the GM writes it)" />
+              <div class="row small">
+                <span class="dim">how did it go?</span>
+                <button class="mini" :disabled="busy || !!memoryBusy" title="you were in control: chaos −1" @click="closeScene(-1)">in control</button>
+                <button class="mini" :disabled="busy || !!memoryBusy" title="chaos unchanged" @click="closeScene(0)">so-so</button>
+                <button class="mini" :disabled="busy || !!memoryBusy" title="things got out of hand: chaos +1" @click="closeScene(1)">out of hand</button>
+              </div>
+            </details>
+          </template>
+          <template v-else>
+            <input v-model="sceneTitle" placeholder="scene title (e.g. Meet Rogue at the Afterlife)">
+            <input v-model="sceneIntent" placeholder="what are you trying to do?" @keyup.enter="openScene">
+            <button class="primary" :disabled="busy" @click="openScene">Set the scene</button>
+          </template>
+          <div class="dim small">chaos <b class="neon">{{ state.chaos }}</b>/9 · turn {{ state.turn }}</div>
+        </CollapsiblePanel>
+
+        <CollapsiblePanel id="manual" title="Manual tools" :open="false">
+          <template #summary><span class="dim small sumtext">oracle · focus · GM moves · dice</span></template>
+          <h2>Oracle</h2>
+          <select :value="state.settings?.oracle" :disabled="busy" @change="act({ type: 'settings.set', oracle: ($event.target as HTMLSelectElement).value })">
+            <option v-for="o in content?.oracles" :key="o.id" :value="o.id">{{ o.name }} ({{ o.pack }})</option>
+          </select>
+          <input v-model="question" placeholder="yes/no question…">
+          <div class="row">
+            <button v-for="l in currentOracle?.likelihoods" :key="l.id" :disabled="busy" @click="ask(l.id)">{{ l.label }}</button>
+            <button :disabled="busy" @click="act({ type: 'oracle.how', question }, autoNarrate)">How?</button>
+          </div>
+          <div class="row">
+            <button :disabled="busy" @click="act({ type: 'oracle.focus', table: 'action' }, autoNarrate)">Action</button>
+            <button :disabled="busy" @click="act({ type: 'oracle.focus', table: 'detail' }, autoNarrate)">Detail</button>
+            <button :disabled="busy" @click="act({ type: 'oracle.focus', table: 'topic' }, autoNarrate)">Topic</button>
+          </div>
+          <h2>GM</h2>
+          <div class="row">
+            <button :disabled="busy" @click="act({ type: 'gm.move', kind: 'pacing' }, autoNarrate)">Pacing move</button>
+            <button :disabled="busy" @click="act({ type: 'gm.move', kind: 'failure' }, autoNarrate)">Failure move</button>
+            <button :disabled="busy" @click="act({ type: 'random.event' }, autoNarrate)">Random event</button>
+          </div>
+          <div class="row">
+            <input v-model="diceExpr" style="width: 90px" @keyup.enter="act({ type: 'dice.roll', expr: diceExpr })">
+            <button :disabled="busy" @click="act({ type: 'dice.roll', expr: diceExpr })">Roll</button>
+            <button :disabled="busy" @click="act({ type: 'dice.roll', expr: '1d10', label: 'd10' })">d10</button>
+          </div>
+          <label class="dim small"><input v-model="autoNarrate" type="checkbox"> auto-narrate</label>
+        </CollapsiblePanel>
+      </section>
+
+      <!-- map: beside the log on wide screens, above it otherwise -->
+      <section v-if="state.scene" class="col-map">
+        <GridMap :state="state" :busy="busy || thinking || !!memoryBusy" :cyberware="cyberware" @draw="drawMap" @act="(a) => act(a, a.type !== 'token.move' && autoNarrate)" @turn="menuTurn" @focus="focusNpc" />
+      </section>
+
+      <!-- log -->
+      <section class="panel logpanel col-log">
+        <div ref="logEl" class="log">
+          <div v-for="entry in log" :key="entry.turn" class="entry">
+            <RollCard v-for="(e, i) in entry.events" :key="i" :e="e" :state="state" :turn="entry.turn">
+              <template v-if="e.type === 'TableRolled'">
+                <button v-for="sp in e.spawns" :key="sp.template" class="spawn" :disabled="busy" @click="act({ type: 'npc.spawn', template: sp.template, count: sp.count })">
+                  spawn {{ sp.count }}× {{ npcName(sp.template) }}
+                </button>
+              </template>
+            </RollCard>
+            <p v-for="(n, i) in entry.narration" :key="'n' + i" class="narration">{{ n }}</p>
+          </div>
+          <div v-if="thinking" class="dim narration pulse">the GM is rolling, the city is listening…</div>
+          <div v-else-if="narrating" class="dim narration pulse">the city whispers…</div>
+        </div>
+        <div v-if="gmNote && !thinking" class="gmnote small">
+          <span class="dim">GM:</span> {{ gmNote.assessment }}
+          <span v-if="gmNote.planMs" class="dim">· {{ (gmNote.planMs / 1000).toFixed(1) }}s</span>
+          <span v-if="gmNote.failed.length" class="warn" :title="gmNote.failed.join('\n')"> · {{ gmNote.failed.length }} roll(s) rejected</span>
+          <button class="mini inspect" title="what each LLM call saw this turn" @click="showInspector = true">🔍 context</button>
+        </div>
+        <div class="row composer">
+          <textarea v-model="playerText" rows="2" style="flex: 1; resize: vertical" placeholder="What do you do? (Enter to act · Shift+Enter for a new line)" :disabled="thinking"
+            @keydown.enter.exact.prevent="gmTurn()" />
+          <div class="stack" style="gap: 4px">
+            <button class="primary" :disabled="thinking || !playerText.trim()" @click="gmTurn()">Act</button>
+            <button class="small" :disabled="narrating || thinking || !log.length" title="ask the narrator to describe the latest turn again" @click="narrateLatest()">↻ re-narrate</button>
+          </div>
+          <div class="stack" style="gap: 4px">
+            <button class="small" :disabled="busy || thinking || state.turn === 0" title="undo your last action and everything it rolled" @click="undoTurn">undo turn</button>
+            <button :disabled="busy || thinking || state.turn === 0" class="small" title="undo only the last engine step (one roll or change)" @click="undo">step back</button>
+          </div>
+        </div>
+        <div v-if="error" class="error">{{ error }}</div>
+      </section>
+
+      <!-- right: fight + threads + npcs + compendium -->
+      <section class="stack col-right">
+        <StealthPanel v-if="state.stealth && (state.stealth.status === 'active' || !state.combat)" :state="state" :busy="busy || thinking" @turn="menuTurn" />
+        <CombatPanel v-if="state.combat" :state="state" :busy="busy || thinking" :focused="focusedNpc" @act="act($event, autoNarrate)" />
+        <CollapsiblePanel id="threads" title="Threads">
+          <template #summary><span class="dim small sumtext">{{ openThreads.length }} open</span></template>
+          <div v-for="t in openThreads" :key="t.id" class="item">
+            <div class="small">{{ t.title }} <span class="dim">[{{ t.progress }}]</span></div>
+            <div class="row">
+              <button class="mini" :disabled="busy" @click="act({ type: 'thread.update', id: t.id, progressDelta: 1 })">+1</button>
+              <button class="mini" :disabled="busy" @click="act({ type: 'thread.update', id: t.id, status: 'resolved', progressDelta: 0 })">resolve</button>
+            </div>
+          </div>
+          <div v-if="!openThreads.length" class="dim small">No open threads.</div>
+          <details class="adder">
+            <summary class="small dim">+ add thread</summary>
+            <input v-model="newThread" placeholder="what's the lead?" @keyup.enter="act({ type: 'thread.add', title: newThread }); newThread = ''">
+          </details>
+        </CollapsiblePanel>
+        <CollapsiblePanel id="npcs" title="People">
+          <template #summary><span class="dim small sumtext">{{ state.npcs.filter(x => x.status !== 'dead').length }}</span></template>
+          <div v-for="n in state.npcs.filter(x => x.status !== 'dead')" :id="`npc-${n.id}`" :key="n.id" class="item" :class="[n.tier, { focused: focusedNpc === n.id }]">
+            <div class="small">{{ n.name }} <span class="dim">{{ n.templateId ? n.tier : n.role }}</span></div>
+            <div v-if="n.maxHp" class="hp npchp"><div class="bar" :style="{ width: `${100 * (n.hp ?? 0) / n.maxHp}%` }" /><span>{{ n.hp }}/{{ n.maxHp }}</span></div>
+            <div v-for="(note, i) in n.notes.slice(-2)" :key="i" class="dim small">· {{ note }}</div>
+          </div>
+          <div v-if="!state.npcs.some(x => x.status !== 'dead')" class="dim small">Nobody yet.</div>
+          <details class="adder">
+            <summary class="small dim">+ add person</summary>
+            <div class="row">
+              <input v-model="newNpc" placeholder="name" style="flex: 1">
+              <input v-model="newNpcRole" placeholder="role" style="width: 90px" @keyup.enter="act({ type: 'npc.add', name: newNpc, role: newNpcRole || undefined }); newNpc = ''; newNpcRole = ''">
+            </div>
+          </details>
+        </CollapsiblePanel>
+        <CollapsiblePanel id="compendium" title="Compendium" :open="false" class="compwrap">
+          <template #summary><span class="dim small sumtext">tables · enemies · shop</span></template>
+          <CompendiumPanel :content="content" :busy="busy" :eddies="state.pc.eddies" :in-combat="!!state.combat" @act="act($event, false)" @reload="loadContent(true)" />
+        </CollapsiblePanel>
+      </section>
+    </main>
+
+    <main v-else class="empty dim">Create or pick a campaign to jack in.</main>
+
+    <footer class="dim small">
+      Oracle tables: <a href="https://inflatablestudios.itch.io/one-page-solo-engine" target="_blank">One Page Solo Engine</a> by Karl Hendricks, CC-BY-SA 4.0 (domains renamed).
+    </footer>
+  </div>
+</template>
+
+<style scoped>
+.app { display: flex; flex-direction: column; height: 100vh; }
+.top { display: flex; align-items: center; gap: 16px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.top h1 { font-size: 16px; margin-right: auto; }
+.neon { color: var(--neon); }
+.status.ok { color: var(--green); }
+.status.bad { color: var(--red); }
+.grid {
+  flex: 1; display: grid; gap: 12px; padding: 12px; min-height: 0;
+  grid-template-columns: 300px minmax(0, 1fr) 330px;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "left map right" "left log right";
+}
+.col-left { grid-area: left; }
+.col-map { grid-area: map; }
+.col-log { grid-area: log; }
+.col-right { grid-area: right; }
+/* wide screens: the map gets its own column next to the log, with bigger cells */
+@media (min-width: 1600px) {
+  .grid {
+    grid-template-columns: 300px minmax(520px, 1fr) auto 320px;
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "left log map right";
+  }
+  .col-map { --map-cell: clamp(20px, 1.5vw, 30px); max-width: 46vw; align-self: start; max-height: 100%; overflow: auto; }
+}
+/* narrow screens: one column, page scrolls */
+@media (max-width: 1100px) {
+  .app { height: auto; min-height: 100vh; }
+  .grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; grid-template-areas: "map" "log" "left" "right"; }
+  .col-log { min-height: 70vh; }
+  .grid > section { overflow: visible; }
+}
+.grid > section { min-height: 0; overflow-y: auto; }
+.logpanel { display: flex; flex-direction: column; min-height: 0; }
+.log { flex: 1; overflow-y: auto; padding-right: 6px; }
+.entry { margin-bottom: 10px; }
+.event { color: var(--cyan); font-size: 13px; }
+.event.SceneOpened, .event.SceneClosed { color: var(--neon); margin-top: 8px; }
+.event.JokerDrawn, .event.RandomEvent { color: var(--red); }
+.turn { color: var(--dim); display: inline-block; min-width: 2.5em; }
+.narration { font-family: Georgia, serif; font-size: 15px; line-height: 1.55; white-space: pre-wrap; margin: 6px 0 6px 2.5em; }
+.composer { border-top: 1px solid var(--line); padding-top: 10px; }
+.error { color: var(--red); margin-top: 6px; }
+.item { border-left: 2px solid var(--line); padding-left: 8px; }
+.item.lieutenant { border-left-color: var(--cyan); }
+.item.focused { background: #2a2a10; outline: 1px solid var(--neon); transition: background .3s; }
+.item.miniboss { border-left-color: var(--neon); }
+.item.boss { border-left-color: var(--red); }
+.hp { position: relative; height: 14px; background: #1a1f2b; border-radius: 3px; font-size: 11px; margin-top: 2px; }
+.hp .bar { position: absolute; inset: 0 auto 0 0; background: #6b1f2e; border-radius: 3px; }
+.hp span { position: relative; padding-left: 6px; }
+.gmnote { padding: 4px 2px; }
+.sumtext { margin-left: 4px; text-transform: none; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+.sline { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.scenebox { display: flex; flex-direction: column; gap: 2px; border-left: 2px solid var(--line); padding-left: 8px; }
+.warnline { color: var(--amber); }
+.closer summary, .adder summary { cursor: pointer; }
+.closer[open], .adder[open] { display: flex; flex-direction: column; gap: 6px; }
+.mini { padding: 2px 8px; font-size: 12px; }
+.compwrap :deep(.cbody > .panel) { border: 0; padding: 0; background: none; }
+.npchp .bar { background: #5a2230 !important; }
+.npchp span { color: var(--text); }
+.gmnote .inspect { margin-left: 8px; padding: 0 6px; font-size: 11px; }
+.tabs button.on { border-color: var(--neon); color: var(--neon); }
+.maplab { color: var(--dim); font-size: 12px; text-decoration: none; border: 1px solid var(--line); border-radius: 4px; padding: 4px 8px; }
+.maplab:hover { color: var(--neon); border-color: var(--neon); }
+.overlay { position: fixed; inset: 0; background: #000a; display: grid; place-items: center; z-index: 10; }
+.newcamp { width: min(620px, 92vw); max-height: 90vh; overflow-y: auto; }
+.newcamp .prose { font-family: Georgia, serif; line-height: 1.5; margin: 0; }
+.error.small { font-size: 12px; }
+.journalwrap { flex: 1; min-height: 0; display: flex; }
+.sessionbar .sline { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.prev p { font-family: Georgia, serif; font-size: 13px; line-height: 1.45; margin: 4px 0 0; }
+.prev summary { cursor: pointer; }
+.warn { color: var(--red); }
+.manual summary { cursor: pointer; list-style: none; }
+.manual[open] summary { margin-bottom: 8px; }
+.pulse { animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .4; } }
+.spawn { margin-left: 8px; padding: 0 6px; font-size: 11px; border-color: var(--red); color: var(--red); }
+.event.TableRolled { color: #9fd8ff; }
+.event.OracleAsked { color: var(--cyan); }
+.event.NpcSpawned { color: var(--red); }
+.small { font-size: 12px; }
+.empty { display: grid; place-items: center; flex: 1; }
+footer { padding: 6px 16px; border-top: 1px solid var(--line); }
+footer a { color: var(--dim); }
+</style>

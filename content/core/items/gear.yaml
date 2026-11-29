@@ -1,0 +1,42 @@
+# Original item catalog for this app (CC-BY-SA 4.0). Prices are house tuning, not from any rulebook.
+items:
+  # --- weapons ---
+  - { id: sidearm-light, name: Light Sidearm, kind: weapon, price: 150, availability: everywhere, description: "Cheap, light, easy to hide.", weapon: { name: Light Sidearm, skill: Handgun, damage: 2d6, rof: 2, class: handgun } }
+  - { id: sidearm-heavy, name: Heavy Sidearm, kind: weapon, price: 300, availability: everywhere, description: "The street standard.", weapon: { name: Heavy Sidearm, skill: Handgun, damage: 3d6, rof: 2, class: handgun } }
+  - { id: hand-cannon, name: Hand Cannon, kind: weapon, price: 600, availability: street, description: "Loud enough to end conversations.", weapon: { name: Hand Cannon, skill: Handgun, damage: 4d6, rof: 1, class: handgun } }
+  - { id: machine-pistol, name: Machine Pistol, kind: weapon, price: 550, availability: street, description: "Sprays more than it aims.", weapon: { name: Machine Pistol, skill: Handgun, damage: 2d6, rof: 1, class: smg, notes: "Autofire capable" } }
+  - { id: pump-shotgun, name: Pump Shotgun, kind: weapon, price: 550, availability: street, description: "Close-quarters argument settler.", weapon: { name: Pump Shotgun, skill: Shoulder Arms, damage: 5d6, rof: 1, class: shotgun } }
+  - { id: carbine, name: Carbine, kind: weapon, price: 900, availability: specialist, description: "Reach out and touch someone.", weapon: { name: Carbine, skill: Shoulder Arms, damage: 5d6, rof: 1, class: rifle } }
+  - { id: monoknife, name: Mono-edge Knife, kind: weapon, price: 120, availability: everywhere, description: "A blade honed to a ridiculous edge.", weapon: { name: Mono-edge Knife, skill: Melee Weapon, damage: 1d6+2, rof: 2, class: melee } }
+  - { id: shock-baton, name: Shock Baton, kind: weapon, price: 220, availability: everywhere, description: "Corpo security's favourite stick.", weapon: { name: Shock Baton, skill: Melee Weapon, damage: 2d6, rof: 2, class: melee } }
+  - { id: fire-axe, name: Fire Axe, kind: weapon, price: 180, availability: everywhere, description: "Heavy, honest, terrifying.", weapon: { name: Fire Axe, skill: Melee Weapon, damage: 3d6, rof: 1, class: melee } }
+
+  # --- armor (equipping replaces your SP) ---
+  - { id: armored-jacket-light, name: Light Armored Jacket, kind: armor, price: 300, availability: everywhere, description: "Leather over weave. Looks good, stops some.", sp: { head: 0, body: 9 } }
+  - { id: armored-jacket-street, name: Street Armor Set, kind: armor, price: 600, availability: everywhere, description: "Jacket plus a reinforced cap.", sp: { head: 9, body: 11 } }
+  - { id: armor-tactical, name: Tactical Plate Rig, kind: armor, price: 1200, availability: specialist, description: "Heavy, ugly, effective.", sp: { head: 12, body: 13 } }
+
+  # --- consumables ---
+  - { id: med-kit, name: Med Kit, kind: consumable, price: 100, availability: everywhere, description: "Sealant foam and painkillers. Heals 2d6.", heal: 2d6 }
+  - { id: trauma-pack, name: Trauma Pack, kind: consumable, price: 250, availability: specialist, description: "Field surgery in a pouch. Heals 3d6.", heal: 3d6 }
+  - { id: stim, name: Combat Stim, kind: consumable, price: 60, availability: street, description: "Shakes off the pain for a while. Heals 1d6.", heal: 1d6 }
+
+  # --- ammo (tracked for later; reloading comes with the combat update) ---
+  - { id: ammo-pistol, name: Pistol Ammo (box), kind: ammo, price: 30, availability: everywhere, description: "A box of standard rounds." }
+  - { id: ammo-shells, name: Shotgun Shells (box), kind: ammo, price: 40, availability: everywhere, description: "Buckshot." }
+  - { id: ammo-rifle, name: Rifle Ammo (box), kind: ammo, price: 50, availability: street, description: "Full-length rounds." }
+
+  # --- gear that helps a skill while carried ---
+  - { id: lockpick-set, name: Lockpick Set, kind: gear, price: 80, availability: street, description: "+2 to Pick Lock.", bonus: { skill: Pick Lock, value: 2 } }
+  - { id: tech-toolkit, name: Tech Toolkit, kind: gear, price: 150, availability: everywhere, description: "+2 to Basic Tech.", bonus: { skill: Basic Tech, value: 2 } }
+  - { id: security-scanner, name: Security Scanner, kind: gear, price: 400, availability: specialist, description: "+2 to Electronics/Security Tech.", bonus: { skill: Electronics/Security Tech, value: 2 } }
+  - { id: binoculars, name: Smart Binoculars, kind: gear, price: 120, availability: everywhere, description: "+2 to Perception at a distance.", bonus: { skill: Perception, value: 2 } }
+  - { id: medtech-bag, name: Medtech Bag, kind: gear, price: 200, availability: specialist, description: "+2 to First Aid.", bonus: { skill: First Aid, value: 2 } }
+  - { id: disguise-kit, name: Disguise Kit, kind: gear, price: 150, availability: street, description: "+2 to Acting.", bonus: { skill: Acting, value: 2 } }
+  - { id: burner-agent, name: Burner Agent, kind: gear, price: 50, availability: everywhere, description: "A disposable phone. Untraceable-ish." }
+  - { id: flashlight, name: Flashlight, kind: gear, price: 20, availability: everywhere, description: "Light in dark places." }
+
+  # --- loot (sell value only) ---
+  - { id: corp-keycard, name: Corp Keycard, kind: loot, price: 150, availability: rare, description: "Someone will want this back." }
+  - { id: data-chip, name: Data Chip, kind: loot, price: 100, availability: rare, description: "Encrypted. Could be anything." }
+  - { id: cheap-jewelry, name: Cheap Jewelry, kind: loot, price: 40, availability: rare, description: "Chrome-plated and gaudy." }
