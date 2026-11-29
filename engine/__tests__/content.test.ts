@@ -107,7 +107,7 @@ describe('content packs', () => {
     let s = createInitialState('t', 5)
     s = dispatch(s, { type: 'npc.spawn', template: 'gang-enforcer', count: 3 }, content).state
     expect(s.npcs.map(n => n.name)).toEqual(['Gang Enforcer #1', 'Gang Enforcer #2', 'Gang Enforcer #3'])
-    expect(s.npcs.every(n => n.hp === 40 && n.maxHp === 40 && n.status === 'active')).toBe(true)
+    expect(s.npcs.every(n => n.hp === 30 && n.maxHp === 30 && n.status === 'active')).toBe(true)
   })
 })
 

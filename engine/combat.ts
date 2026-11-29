@@ -291,7 +291,7 @@ function npcTurn(ctx: CombatCtx, c: Combatant) {
   // 2) reinforcements — the oracle decides
   if (behavior.has('calls_backup') && !c.calledBackup && (wounded(hp, max) || ctx.s.combat!.round >= 2)) {
     c.calledBackup = true
-    if (ctx.ask(`Does ${npc.name} get backup on the radio?`, 'even') && npc.templateId) {
+    if (ctx.ask(`Does ${npc.name} get backup on the radio?`, 'unlikely') && npc.templateId) {
       const [extra] = ctx.spawn(npc.templateId, 1, `backup called by ${npc.name}`)
       if (extra) {
         const roll = ctx.rng.die(10)
@@ -326,10 +326,10 @@ function npcTurn(ctx: CombatCtx, c: Combatant) {
       if (spot && moved(ctx, npc.id, from, spot)) ctx.events.push({ type: 'TookCover', id: npc.id, name: npc.name })
     }
     syncFromMap(ctx)
-    const weapon = adjacent() && melee.length ? melee[0]! : ranged[0] ?? melee[0]!
+    const weapon = bestWeapon(weapons, adjacent(), ctx.s.pc.armor.body)!
     if (isMelee(weapon) ? !adjacent() : !sees()) return
     const base = npcSkillBase(ctx, npc, weapon.skill, isMelee(weapon) ? 'DEX' : 'REF')
-    resolveAttack(ctx, { id: npc.id, name: npc.name, base, penalty: wounded(hp, max) ? WOUNDED_PENALTY : 0 }, 'pc', weapon, 'body')
+    volley(ctx, { id: npc.id, name: npc.name, base, penalty: wounded(hp, max) ? WOUNDED_PENALTY : 0 }, 'pc', weapon, 'body')
     return
   }
   if (behavior.has('uses_cover') && !c.cover && c.band !== 'melee' && !wantsMelee) {
@@ -344,10 +344,37 @@ function npcTurn(ctx: CombatCtx, c: Combatant) {
     if (c.band !== 'melee' && !ranged.length) return // still closing in
   }
   // 4) attack
-  const weapon = c.band === 'melee' && melee.length ? melee[0]! : ranged[0] ?? melee[0]!
+  const weapon = bestWeapon(weapons, c.band === 'melee', ctx.s.pc.armor.body)!
   if (isMelee(weapon) && c.band !== 'melee') return
   const base = npcSkillBase(ctx, npc, weapon.skill, isMelee(weapon) ? 'DEX' : 'REF')
-  resolveAttack(ctx, { id: npc.id, name: npc.name, base, penalty: wounded(hp, max) ? WOUNDED_PENALTY : 0 }, 'pc', weapon, 'body')
+  volley(ctx, { id: npc.id, name: npc.name, base, penalty: wounded(hp, max) ? WOUNDED_PENALTY : 0 }, 'pc', weapon, 'body')
+}
+
+/**
+ * The weapon that should hurt most: expected damage past armor (melee halves armor), times shots per action.
+ * Melee weapons only when adjacent; guns work at any range (point-blank included).
+ */
+export function bestWeapon(weapons: Weapon[], adjacent: boolean, sp: number): Weapon | undefined {
+  const score = (w: Weapon) => {
+    const through = Math.max(0.5, avgDamage(w) - (isMelee(w) ? Math.ceil(sp / 2) : sp))
+    return through * Math.max(1, Math.min(2, w.rof ?? 1))
+  }
+  return weapons.filter(w => adjacent || !isMelee(w)).sort((a, b) => score(b) - score(a))[0] ?? weapons.find(isMelee)
+}
+
+/** One attack action: a weapon with rate of fire 2 shoots (or strikes) twice. Aimed shots are always single. */
+function volley(ctx: CombatCtx, attacker: Side, targetId: string, weapon: Weapon, aim: 'body' | 'head') {
+  const shots = aim === 'head' ? 1 : Math.max(1, Math.min(2, weapon.rof ?? 1))
+  for (let i = 0; i < shots; i++) {
+    if (targetId === 'pc' ? ctx.s.pc.hp < 1 : isOut(ctx, targetId)) return
+    if (!spendRound(ctx, attacker.id, weapon)) return
+    resolveAttack(ctx, attacker, targetId, weapon, aim)
+  }
+}
+
+/** Ammo hook (filled in by the ammo rules); true = the shot can be fired. */
+function spendRound(_ctx: CombatCtx, _attackerId: string, _weapon: Weapon) {
+  return true
 }
 
 // ---- player-facing actions ----
@@ -404,15 +431,14 @@ export function pcAttack(ctx: CombatCtx, targetId: string | undefined, weaponNam
   if (!target) throw new CombatError(targetId ? `${nameOf(ctx, targetId)} can't be attacked` : 'No one left to attack')
   let weapon = weaponName ? pc.weapons.find(w => w.name.toLowerCase() === weaponName.toLowerCase()) : undefined
   if (!weapon) {
-    // sensible default: best melee weapon up close, best gun otherwise
-    const ms = pc.weapons.filter(isMelee).sort((a, b) => avgDamage(b) - avgDamage(a))
-    const rs = pc.weapons.filter(w => !isMelee(w)).sort((a, b) => avgDamage(b) - avgDamage(a))
-    weapon = (target.band === 'melee' ? ms[0] : rs[0]) ?? rs[0] ?? ms[0]
+    // sensible default: whatever hurts this target most from here (armor counts; melee halves it)
+    const adjacentNow = m?.tokens[target.id] && m.tokens.pc ? distance(m.tokens.pc, m.tokens[target.id]!) <= 1 : target.band === 'melee'
+    weapon = bestWeapon(pc.weapons, adjacentNow, npcById(ctx, target.id)?.armor?.body ?? 0)
   }
   if (!weapon) throw new CombatError(`${pc.name} has no weapon`)
   const base = pcSkillBase(ctx, weapon.skill, isMelee(weapon) ? 'DEX' : 'REF') + roleSkillBonus(ctx.s, weapon.skill).value + cyberSkillBonus(ctx.s, ctx.content, weapon.skill).value
   const luck = consumeLuck(ctx.s, ctx.events, `attack with ${weapon.name}`)
-  resolveAttack(ctx, { id: 'pc', name: pc.name, base: base + luck, penalty: pcPenalty(ctx.s, ctx.content).penalty }, target.id, weapon, aim)
+  volley(ctx, { id: 'pc', name: pc.name, base: base + luck, penalty: pcPenalty(ctx.s, ctx.content).penalty }, target.id, weapon, aim)
 }
 
 export function pcMove(ctx: CombatCtx, direction: 'closer' | 'away', targetId?: string) {

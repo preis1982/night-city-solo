@@ -1,4 +1,4 @@
-# Original enemy templates for this app (CC-BY-SA 4.0). HP = 10 + 5 x ceil((BODY+WILL)/2).
+# Original enemy templates for this app (CC-BY-SA 4.0). Mooks have less HP than the RED formula would give and lighter armor: tuned with `npm run balance` for one character playing alone.
 npcs:
 - id: street-punk
   name: Street Punk
@@ -15,7 +15,7 @@ npcs:
     MOVE: 5
     BODY: 4
     EMP: 3
-  hp: 30
+  hp: 25
   armor:
     head: 0
     body: 4
@@ -59,7 +59,7 @@ npcs:
     MOVE: 5
     BODY: 7
     EMP: 3
-  hp: 40
+  hp: 30
   armor:
     head: 7
     body: 7
@@ -105,13 +105,13 @@ npcs:
     MOVE: 5
     BODY: 6
     EMP: 4
-  hp: 40
+  hp: 30
   armor:
-    head: 11
-    body: 11
+    head: 7
+    body: 8
   skills:
-    Handgun: 12
-    Shoulder Arms: 11
+    Handgun: 11
+    Shoulder Arms: 10
     Brawling: 9
     Evasion: 9
     Perception: 9
@@ -149,13 +149,13 @@ npcs:
     MOVE: 6
     BODY: 6
     EMP: 4
-  hp: 40
+  hp: 30
   armor:
-    head: 11
-    body: 11
+    head: 7
+    body: 8
   skills:
-    Shoulder Arms: 12
-    Handgun: 12
+    Shoulder Arms: 10
+    Handgun: 10
     Brawling: 10
     Evasion: 10
     Perception: 10
@@ -194,13 +194,13 @@ npcs:
     MOVE: 6
     BODY: 7
     EMP: 4
-  hp: 45
+  hp: 40
   armor:
-    head: 11
-    body: 11
+    head: 8
+    body: 10
   skills:
-    Handgun: 14
-    Shoulder Arms: 13
+    Handgun: 13
+    Shoulder Arms: 12
     Melee Weapon: 14
     Brawling: 12
     Evasion: 12
@@ -276,13 +276,13 @@ npcs:
     MOVE: 7
     BODY: 8
     EMP: 3
-  hp: 50
+  hp: 45
   armor:
-    head: 12
-    body: 12
+    head: 10
+    body: 11
   skills:
-    Shoulder Arms: 16
-    Handgun: 15
+    Shoulder Arms: 14
+    Handgun: 13
     Melee Weapon: 14
     Brawling: 14
     Evasion: 14
@@ -325,10 +325,10 @@ npcs:
     MOVE: 7
     BODY: 10
     EMP: 0
-  hp: 55
+  hp: 50
   armor:
-    head: 14
-    body: 14
+    head: 11
+    body: 12
   skills:
     Melee Weapon: 16
     Brawling: 16
