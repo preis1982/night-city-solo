@@ -1,0 +1,33 @@
+# Night City Solo on the media server (OMV compose plugin / Portainer stack).
+# Pulls the image GitHub Actions builds on every push to main: ghcr.io/preis1982/night-city-solo:latest
+#
+# First time on the server:
+#   mkdir -p $BASE/data $BASE/content/private && chown -R 1000:100 $BASE
+#   (BASE = the folder below; copy your existing data/game.db and content/private/* from the PC into it to keep
+#    your campaigns, homebrew tables, enemies and rules)
+# Update: pull the new image and recreate the stack (OMV: "Pull" then "Up"; or `docker compose pull && docker compose up -d`).
+services:
+  night-city-solo:
+    image: ghcr.io/preis1982/night-city-solo:latest
+    container_name: night-city-solo
+    restart: unless-stopped
+    user: "1000:100"
+    ports:
+      - "3030:3000"
+    environment:
+      - TZ=Europe/Lisbon
+      # Ollama runs on this same server (its own compose network), reachable on the host's address
+      - NUXT_OLLAMA_URL=http://192.168.1.160:11434
+      - NUXT_OLLAMA_MODEL=qwen3.5:9b
+      - NUXT_OLLAMA_NUM_CTX=16384
+    volumes:
+      # campaigns (SQLite)
+      - /srv/dev-disk-by-uuid-49b57972-0781-4739-92eb-10d4004c317a/night-city-solo/data:/data
+      # your private packs: homebrew tables, imported enemies, your rules (never in the image)
+      - /srv/dev-disk-by-uuid-49b57972-0781-4739-92eb-10d4004c317a/night-city-solo/content/private:/app/content/private
+    networks:
+      - reisped
+
+networks:
+  reisped:
+    external: true
