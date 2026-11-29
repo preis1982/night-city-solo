@@ -20,5 +20,7 @@ export default defineEventHandler(async (event) => {
   const log = getLog(id, before)
   const out = await ollamaChat(buildNarratorMessages(after, log, undefined, before, memoryContext(id)))
   saveNarration(id, after.turn, cleanNarration(out.text), out.model)
+  // steps and paths for the plot and the side threads, in the background
+  void planOpenThreads(id)
   return { state: after, warnings, narration: cleanNarration(out.text) }
 })

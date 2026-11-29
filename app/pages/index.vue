@@ -186,6 +186,39 @@ async function travel(l: { id: string, name: string }) {
   worldRef.value?.load()
 }
 
+const planningThread = ref<string | null>(null)
+/** Steps for new threads are worked out in the background: pick them up when they land (polls a few times, then stops). */
+let stepPoll: ReturnType<typeof setTimeout> | null = null
+watch(() => state.value?.threads.filter(t => t.status === 'open' && !t.steps?.length && !t.planFailed).length ?? 0, (n) => {
+  if (!n || stepPoll || !currentId.value) return
+  let tries = 0
+  const tick = async () => {
+    stepPoll = null
+    if (!currentId.value || busy.value || thinking.value) { if (tries < 12) stepPoll = setTimeout(tick, 15000); return }
+    tries++
+    const id = currentId.value
+    const localTurn = state.value?.turn
+    const c = await $fetch<{ state: GameState }>(`/api/campaigns/${id}`).catch(() => null)
+    // only if nothing happened locally meanwhile (the planner's own turns are newer than ours)
+    if (c && currentId.value === id && state.value?.turn === localTurn && !busy.value) state.value = c.state
+    const still = state.value?.threads.some(t => t.status === 'open' && !t.steps?.length && !t.planFailed)
+    if (still && tries < 12) stepPoll = setTimeout(tick, 15000)
+  }
+  stepPoll = setTimeout(tick, 15000)
+}, { immediate: true })
+/** The GM works out steps and ways through a thread (~20–40 s). */
+async function planSteps(threadId: string) {
+  if (!currentId.value) return
+  planningThread.value = threadId
+  error.value = ''
+  try {
+    const r = await $fetch<{ state: GameState, events: GameEvent[] }>(`/api/campaigns/${currentId.value}/threads/${threadId}/plan`, { method: 'POST' })
+    state.value = r.state
+  }
+  catch (e: any) { error.value = e?.data?.statusMessage ?? e.message }
+  finally { planningThread.value = null }
+}
+
 async function act(action: Action, narrate = false) {
   if (!currentId.value) return
   busy.value = true
@@ -324,7 +357,6 @@ function scrollDown() {
   nextTick(() => logEl.value?.scrollTo({ top: logEl.value.scrollHeight, behavior: 'smooth' }))
 }
 
-const openThreads = computed(() => state.value?.threads.filter(t => t.status === 'open') ?? [])
 
 onMounted(async () => {
   health.value = await $fetch('/api/health').catch(() => null) as any
@@ -540,21 +572,7 @@ onMounted(async () => {
       <section class="stack col-right">
         <StealthPanel v-if="state.stealth && (state.stealth.status === 'active' || !state.combat)" :state="state" :busy="busy || thinking" @turn="menuTurn" />
         <CombatPanel v-if="state.combat" :state="state" :busy="busy || thinking" :focused="focusedNpc" @act="act($event, autoNarrate)" />
-        <CollapsiblePanel id="threads" title="Threads">
-          <template #summary><span class="dim small sumtext">{{ openThreads.length }} open</span></template>
-          <div v-for="t in openThreads" :key="t.id" class="item">
-            <div class="small">{{ t.title }} <span class="dim">[{{ t.progress }}]</span></div>
-            <div class="row">
-              <button class="mini" :disabled="busy" @click="act({ type: 'thread.update', id: t.id, progressDelta: 1 })">+1</button>
-              <button class="mini" :disabled="busy" @click="act({ type: 'thread.update', id: t.id, status: 'resolved', progressDelta: 0 })">resolve</button>
-            </div>
-          </div>
-          <div v-if="!openThreads.length" class="dim small">No open threads.</div>
-          <details class="adder">
-            <summary class="small dim">+ add thread</summary>
-            <input v-model="newThread" placeholder="what's the lead?" @keyup.enter="act({ type: 'thread.add', title: newThread }); newThread = ''">
-          </details>
-        </CollapsiblePanel>
+        <ThreadsPanel :state="state" :busy="busy || thinking" :planning="planningThread" @turn="menuTurn" @act="act($event, false)" @plan="planSteps" />
         <CollapsiblePanel id="npcs" title="People">
           <template #summary><span class="dim small sumtext">{{ state.npcs.filter(x => x.status !== 'dead').length }}</span></template>
           <div v-for="n in state.npcs.filter(x => x.status !== 'dead')" :id="`npc-${n.id}`" :key="n.id" class="item" :class="[n.tier, { focused: focusedNpc === n.id }]">

@@ -15,10 +15,42 @@ import type { SceneMap } from './grid'
 export type Attitude = 'hostile' | 'unfriendly' | 'neutral' | 'friendly' | 'allied'
 export const ATTITUDES: Attitude[] = ['hostile', 'unfriendly', 'neutral', 'friendly', 'allied']
 
+/** One way through a thread step (see engine/threads.ts). */
+export interface StepPath {
+  id: string
+  text: string
+  kind: 'check' | 'pay' | 'item' | 'fight' | 'go'
+  skill?: string
+  difficulty?: Difficulty
+  cost?: number
+  item?: string
+  enemy?: string
+  count?: number
+  locationId?: string
+  status: 'open' | 'done' | 'failed'
+  /** the player's own plan B (one per step) */
+  improvised?: boolean
+  /** the main plot's last resort after every other path failed */
+  hardWay?: boolean
+}
+
+export interface ThreadStep {
+  id: string
+  title: string
+  /** longer description (the main plot's beat) */
+  detail?: string
+  status: 'open' | 'done' | 'failed'
+  /** failing every path of a critical step is a dead end for a side thread */
+  critical: boolean
+  paths: StepPath[]
+  outcome?: string
+}
+
 export interface Thread {
   id: string
   title: string
-  status: 'open' | 'resolved' | 'abandoned'
+  /** failed = hit a dead end (critical step failed or deadline passed) */
+  status: 'open' | 'resolved' | 'abandoned' | 'failed'
   progress: number
   notes: string[]
   /** main plot vs side quest (absent on hand-made threads) */
@@ -37,6 +69,22 @@ export interface Thread {
   factionIds?: string[]
   /** false = the player hasn't learned about it yet */
   known?: boolean
+  /** ordered steps with alternative paths; threads without steps are purely narrative */
+  steps?: ThreadStep[]
+  /** what completes it, in words */
+  requirement?: string
+  /** a new thread that opens if this one dead-ends */
+  fallout?: { title: string, summary: string, goal: string }
+  /** why it dead-ended */
+  deadEnd?: string
+  /** eddies paid when it's completed */
+  pay?: number
+  /** in-game date after which it dead-ends */
+  deadline?: string
+  /** the step planner gave up on it (it stays a narrative thread) */
+  planFailed?: boolean
+  /** a fight started by one of its paths, resolved when the fight ends */
+  pendingFight?: { stepId: string, pathId: string }
 }
 
 export interface Faction {
@@ -251,6 +299,12 @@ export type GameEvent =
   | { type: 'ChaosChanged', from: number, to: number }
   | { type: 'ThreadAdded', id: string, title: string }
   | { type: 'ThreadUpdated', id: string, status: Thread['status'], progress: number, note?: string }
+  | { type: 'ThreadPlanned', id: string, title: string, steps: string[], requirement: string }
+  | { type: 'ThreadStepDone', id: string, title: string, step: string, how: string, left: number }
+  | { type: 'ThreadPathFailed', id: string, title: string, step: string, path: string, pathsLeft: number, canImprovise: boolean }
+  | { type: 'ThreadStepFailed', id: string, title: string, step: string }
+  | { type: 'ThreadSetback', id: string, title: string, step: string }
+  | { type: 'ThreadDeadEnd', id: string, title: string, why: string, fallout?: string, falloutId?: string }
   | { type: 'NpcAdded', id: string, name: string, role?: string }
   | { type: 'NpcNoted', id: string, note: string }
   | { type: 'DiceRolled', expr: string, rolls: number[], total: number, label?: string }

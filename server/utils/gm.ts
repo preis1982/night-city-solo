@@ -4,6 +4,7 @@ import { DIFFICULTY_DV, STATS, type GameState } from '~~/engine/types'
 import type { ContentRegistry } from '~~/engine/content/registry'
 import { COMMON_SKILLS } from '~~/engine/skills'
 import { APPROACH_IDS, APPROACHES, stealthSummary } from '~~/engine/stealth'
+import { currentStep, pathLabel } from '~~/engine/threads'
 import { assemble, bagSection, combatSection, eventLines, pcSection, peopleSection, sceneSection, threadsSection, type ContextReport, type Section } from './context'
 
 // The GM planner decides WHAT to roll. It never sees or invents results.
@@ -36,7 +37,28 @@ export function gmChoices(state: GameState, content: ContentRegistry, playerText
     guards: (state.stealth?.guardIds ?? []).filter(id => state.npcs.find(n => n.id === id)?.status === 'active'),
     shop: [...content.items.values()].map(i => i.item).filter(i => i.kind !== 'loot'),
     bag: (state.pc.inventory ?? []).filter(i => i.kind === 'consumable'),
+    ...threadOptions(state),
   }
+}
+
+/** Open steps of known threads the player can work on: their paths ("t3/s1/p2") and steps that still allow a plan B. */
+export function threadOptions(state: GameState) {
+  const live = state.threads.filter(t => t.status === 'open' && t.known !== false && currentStep(t))
+  const paths: string[] = []
+  const planB: string[] = []
+  const lines: string[] = []
+  for (const t of live.slice(0, 6)) {
+    const st = currentStep(t)!
+    const open = st.paths.filter(p => p.status === 'open')
+    for (const p of open) paths.push(`${t.id}/${st.id}/${p.id}`)
+    if (!st.paths.some(p => p.improvised)) planB.push(`${t.id}/${st.id}`)
+    const ways = open.map(p => `    ${t.id}/${st.id}/${p.id}: ${pathLabel(p)}`)
+    if (!st.paths.some(p => p.improvised)) ways.push(`    ${t.id}/${st.id}: (the player's own plan B, once)`)
+    const failed = st.paths.filter(p => p.status === 'failed').map(p => p.text)
+    if (failed.length) ways.push(`    already failed: ${failed.join('; ')}`)
+    lines.push([`- "${t.title}" NOW: ${st.title}${st.critical ? '' : ' (optional)'}`, ...ways].join('\n'))
+  }
+  return { stepPaths: paths, planBSteps: planB, stepLines: lines.join('\n') }
 }
 
 function planSchema(c: ReturnType<typeof gmChoices>) {
@@ -128,6 +150,12 @@ function planSchema(c: ReturnType<typeof gmChoices>) {
   const loud = { type: 'object', properties: { kind: kind('go_loud'), reason: str() }, required: ['kind', 'reason'] }
   const abort = { type: 'object', properties: { kind: kind('abort_infiltration'), reason: str() }, required: ['kind', 'reason'] }
   const infiltrate = { type: 'object', properties: { kind: kind('infiltrate'), objective: str(), reason: str() }, required: ['kind', 'objective', 'reason'] }
+  const threadPath = { type: 'object', properties: { kind: kind('thread_path'), path: str({ enum: c.stepPaths.length ? c.stepPaths : ['none'] }), reason: str() }, required: ['kind', 'path', 'reason'] }
+  const planB = {
+    type: 'object',
+    properties: { kind: kind('plan_b'), step: str({ enum: c.planBSteps.length ? c.planBSteps : ['none'] }), skill: str({ enum: [...c.skills, ...c.untrained] }), difficulty: str({ enum: Object.keys(DIFFICULTY_DV) }), reason: str() },
+    required: ['kind', 'step', 'skill', 'difficulty', 'reason'],
+  }
   if (c.tacticalStealth && !c.inCombat) {
     const guardEnum = c.guards.length ? c.guards : ['none']
     const k = (name: string, extra: Record<string, object> = {}, req: string[] = []) => ({ type: 'object', properties: { kind: kind(name), ...extra, reason: str() }, required: ['kind', ...req, 'reason'] })
@@ -145,7 +173,7 @@ function planSchema(c: ReturnType<typeof gmChoices>) {
   }
   const kinds: object[] = c.inCombat
     ? [attack, move, cover, check, heal, ...(c.bag.length ? [useK] : []), ...(c.asksQuestion ? [oracle] : [])]
-    : [check, oracle, table, spawn, start, heal, restK, buyK, infiltrate, ...(c.bag.length ? [useK] : []), ...(c.places.length ? [travel] : [])]
+    : [check, oracle, table, spawn, start, heal, restK, buyK, infiltrate, ...(c.bag.length ? [useK] : []), ...(c.places.length ? [travel] : []), ...(c.stepPaths.length ? [threadPath] : []), ...(c.planBSteps.length ? [planB] : [])]
   if (!c.inCombat && c.foes.length) kinds.push(attack)
   return {
     type: 'object',
@@ -155,7 +183,9 @@ function planSchema(c: ReturnType<typeof gmChoices>) {
 }
 
 const PlanItem = z.object({
-  kind: z.enum(['check', 'oracle', 'table', 'spawn', 'attack', 'move', 'cover', 'start_combat', 'heal', 'rest', 'travel', 'buy', 'use_item', 'approach', 'go_loud', 'abort_infiltration', 'infiltrate', 'step', 'wait', 'distract', 'takedown', 'trick', 'complete']),
+  path: z.string().optional(),
+  step: z.string().optional(),
+  kind: z.enum(['thread_path', 'plan_b', 'check', 'oracle', 'table', 'spawn', 'attack', 'move', 'cover', 'start_combat', 'heal', 'rest', 'travel', 'buy', 'use_item', 'approach', 'go_loud', 'abort_infiltration', 'infiltrate', 'step', 'wait', 'distract', 'takedown', 'trick', 'complete']),
   lethal: z.boolean().optional(),
   trick: z.enum(['hack', 'bluff', 'bribe']).optional(),
   approach: z.string().optional(),
@@ -255,8 +285,11 @@ Use at most ${MAX_ROLLS} rolls, and often zero. Kinds:
 - "use_item": the character uses a consumable from their bag (med kit, stim).
 - "travel": the character goes to one of the known places (use its id from the WORLD notes). Use it whenever they head somewhere listed; it can be combined with an oracle about what they find there.
 - "infiltrate": the character wants to SNEAK IN somewhere guarded to do something (steal, plant, reach someone) without a fight. Give the objective. The engine then plans the stages.
+- "thread_path": the player does one of the listed WAYS for a thread's current step (see THREAD STEPS). Give its id. The engine rolls/charges/starts the fight itself; do not add a separate check for it.
+- "plan_b": the player tries their OWN approach to a thread's current step (not one of the listed ways). Give the step id, the skill that fits and a difficulty. Allowed once per step: if it fails and no ways are left, the thread may hit a dead end.
 - "rest": downtime — sleep it off, lie low, visit a ripperdoc, spend days recovering. "days" = how long; "repair_armor" true if they get armor fixed or replaced. If the story already mentions guards/gangers who are NOT listed under PRESENT NPCS and they now matter, spawn them with the closest template.
 
+If the player works on a thread's current step, prefer "thread_path" or "plan_b" over a plain "check".
 Do not roll for trivial actions, pure talk with no stakes, or things already decided by earlier rolls. Never roll for NPC dialogue alone.
 If the player ASKS about the world ("is anyone there?", "is it locked?"), that is an "oracle" roll, unless a skill like Perception is clearly the point.
 If the player sneaks, climbs, hacks, picks, persuades, lies, shoots, dodges or fights, that is a "check".
@@ -285,6 +318,11 @@ Enemy templates:
 ${c.npcs.map(n => `- ${n.id}: ${n.name} (${n.tier})`).join('\n')}`
 }
 
+function gmChoicesSteps(state: GameState) {
+  const { stepLines } = threadOptions(state)
+  return stepLines ? `THREAD STEPS (ways through each thread's current step):\n${stepLines}` : ''
+}
+
 function plannerSections(state: GameState, recentLog: ReturnType<typeof getLog>, playerText: string, memory?: { story: string, previously: string }): Section[] {
   const threads = threadsSection(state, { secrets: false })
   const recent = recentLog.slice(-3)
@@ -300,6 +338,7 @@ function plannerSections(state: GameState, recentLog: ReturnType<typeof getLog>,
     { key: 'combat', priority: 9, text: combatSection(state) },
     { key: 'stealth', priority: 10, text: stealthSummary(state) },
     { key: 'threads-here', priority: 6, text: threads.here },
+    { key: 'thread-steps', priority: 8, text: gmChoicesSteps(state) },
     { key: 'places', priority: 5, text: places ? `KNOWN PLACES (for travel): ${places}` : '' },
     { key: 'recent', priority: 6, text: recentText },
     { key: 'story', priority: 2, text: memory?.story ? `STORY SO FAR: ${memory.story}` : '' },
@@ -326,6 +365,18 @@ export async function planTurn(state: GameState, content: ContentRegistry, recen
     const r = item.data
     let candidate: unknown
     switch (r.kind) {
+      case 'thread_path': {
+        const [tid, sid, pid] = (r.path ?? '').split('/')
+        if (!tid || !pid) { dropped.push('thread_path without a path'); continue }
+        candidate = { type: 'thread.attempt', id: tid, stepId: sid, pathId: pid }
+        break
+      }
+      case 'plan_b': {
+        const [tid, sid] = (r.step ?? '').split('/')
+        if (!tid) { dropped.push('plan_b without a step'); continue }
+        candidate = { type: 'thread.improvise', id: tid, stepId: sid, text: (r.reason || playerText).slice(0, 200), skill: r.skill, difficulty: r.difficulty ?? 'difficult' }
+        break
+      }
       case 'check': {
         const skill = r.skill === 'other' || !r.skill ? r.other_skill : r.skill
         candidate = { type: 'check', skill, stat: r.stat, difficulty: r.difficulty, reason: r.reason }
@@ -378,7 +429,7 @@ export async function planTurn(state: GameState, content: ContentRegistry, recen
     }
     actions.push(act)
   }
-  const label = (a: Action) => 'reason' in a && a.reason ? a.reason : ({ 'combat.attack': 'attack', 'combat.move': 'move', 'combat.cover': 'take cover', 'combat.start': 'fight starts', 'location.enter': 'travel', 'stealth.advance': 'creep forward', 'stealth.wait': 'wait', 'stealth.distract': 'distract', 'stealth.takedown': 'takedown', 'stealth.complete': 'objective', 'item.buy': 'buy', 'item.use': 'use item', 'heal.patch': 'first aid', 'heal.stabilize': 'stabilize', 'heal.treat': 'treat injury', 'rest': 'rest' } as Record<string, string>)[a.type] ?? a.type
+  const label = (a: Action) => 'reason' in a && a.reason ? a.reason : ({ 'combat.attack': 'attack', 'combat.move': 'move', 'combat.cover': 'take cover', 'combat.start': 'fight starts', 'location.enter': 'travel', 'stealth.advance': 'creep forward', 'stealth.wait': 'wait', 'stealth.distract': 'distract', 'stealth.takedown': 'takedown', 'stealth.complete': 'objective', 'item.buy': 'buy', 'item.use': 'use item', 'heal.patch': 'first aid', 'heal.stabilize': 'stabilize', 'heal.treat': 'treat injury', 'rest': 'rest', 'thread.attempt': 'work the job', 'thread.improvise': 'own plan' } as Record<string, string>)[a.type] ?? a.type
   const assessment = actions.length ? actions.map(label).join('; ') : 'No roll needed.'
   return { assessment: infiltrate ? `plan an infiltration: ${infiltrate}` : assessment, actions, dropped, raw: out.text, ms: out.ms, context, infiltrate }
 }

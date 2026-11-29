@@ -12,12 +12,13 @@ import { buy, chargeRent, changeMoney, clinicCost, EconomyError, equipArmor, gai
 import { addDays } from './healing'
 import { HealError, patchUp, pcCheck, rest, stabilize, treatInjury, type HealCtx } from './healing'
 import { createWorld, enterLocation, findLocation, WorldInputSchema } from './world'
+import { applyPlan, arrivedAt, attemptPath, checkDeadlines, improvise, markStepDone, resolvePendingFights, ThreadError, ThreadPlanSchema, type ThreadDeps } from './threads'
 import { buildMap, distance, MapInputSchema, stepTo, stepToward, type SceneMap } from './grid'
 import { buildLayout, LayoutSpecSchema, mapFromLayout } from './mapbuild'
 import { advance, CombatError, ensureOnMap, pcMoveTo, syncFromMap, endCombat, pcAttack, pcCover, pcMove, startCombat, type CombatCtx } from './combat'
 import { newShuffledDeck, SUIT_DOMAIN } from './solo/deck'
 import { clampChaos, migrateState } from './state'
-import { ATTITUDES, DIFFICULTY_DV, STATS, type Attitude, type Card, type Difficulty, type GameEvent, type GameState, type Npc } from './types'
+import { ATTITUDES, DIFFICULTY_DV, STATS, type Attitude, type Card, type Difficulty, type GameEvent, type GameState, type Npc, type Thread } from './types'
 
 // ---- Actions: the only way anything changes. Validated with zod at the API edge. ----
 
@@ -129,6 +130,11 @@ export const ActionSchema = z.discriminatedUnion('type', [
     summary: z.string().max(800).optional(), goal: z.string().max(400).optional(), reward: z.string().max(200).optional(),
     giverId: z.string().optional(), npcIds: z.array(z.string()).max(10).optional(), locationIds: z.array(z.string()).max(10).optional(),
   }),
+  z.object({ type: z.literal('thread.plan'), id: z.string(), plan: ThreadPlanSchema }),
+  z.object({ type: z.literal('thread.attempt'), id: z.string(), stepId: z.string().optional(), pathId: z.string() }),
+  z.object({ type: z.literal('thread.improvise'), id: z.string(), stepId: z.string().optional(), text: z.string().min(1).max(200), skill: z.string().min(1).max(40), difficulty: z.enum(Object.keys(DIFFICULTY_DV) as [Difficulty, ...Difficulty[]]) }),
+  z.object({ type: z.literal('thread.planFailed'), id: z.string() }),
+  z.object({ type: z.literal('thread.stepDone'), id: z.string(), note: z.string().max(300).default('') }),
   z.object({ type: z.literal('thread.update'), id: z.string(), status: z.enum(['open', 'resolved', 'abandoned']).optional(), progressDelta: z.number().int().min(-10).max(10).default(0), note: z.string().max(1000).optional(), known: z.boolean().optional() }),
   z.object({ type: z.literal('world.create'), world: WorldInputSchema }),
   z.object({ type: z.literal('location.add'), name: z.string().min(1).max(80), district: z.string().max(60).default(''), description: z.string().max(400).default(''), enter: z.boolean().default(false) }),
@@ -185,10 +191,13 @@ export function dispatch(prev: GameState, action: Action, content: ContentRegist
 
   try {
     handlers[action.type](ctx, action as never)
+    // world rules that run after anything: fights started by thread paths, deadlines
+    resolvePendingFights(ctx, threadDeps(ctx))
+    checkDeadlines(ctx, threadDeps(ctx))
   }
   catch (e) {
     if (e instanceof ActionError) throw e
-    if (e instanceof CombatError || e instanceof HealError || e instanceof EconomyError || e instanceof CyberError) throw new ActionError(e.message)
+    if (e instanceof CombatError || e instanceof HealError || e instanceof EconomyError || e instanceof CyberError || e instanceof ThreadError) throw new ActionError(e.message)
     // content errors (unknown table etc.) are the caller's problem, not a crash
     throw new ActionError((e as Error).message)
   }
@@ -387,6 +396,33 @@ function mapForArrival(ctx: Ctx, locationId: string) {
   else scene.map = undefined
 }
 
+function addThread(ctx: Ctx, title: string, summary: string, goal: string, extra: Partial<Thread> = {}) {
+  const id = newId(ctx, 't')
+  ctx.s.threads.push({ id, title, status: 'open', progress: 0, notes: [], kind: 'side', summary, goal, known: true, locationIds: ctx.s.locationId ? [ctx.s.locationId] : undefined, ...extra })
+  ctx.events.push({ type: 'ThreadAdded', id, title })
+  return id
+}
+
+function threadDeps(ctx: Ctx): ThreadDeps {
+  return {
+    check: (skill, difficulty, reason) => pcCheck(healCtx(ctx), skill, { difficulty, reason }).success,
+    pay: (amount, reason) => changeMoney(econCtx(ctx), -amount, reason),
+    payReward: (amount, reason) => changeMoney(econCtx(ctx), amount, reason),
+    takeItem: (name) => {
+      const inv = (ctx.s.pc.inventory ?? []).find(i => i.qty > 0 && (i.itemId === name || i.name.toLowerCase() === name.toLowerCase() || i.name.toLowerCase().includes(name.toLowerCase())))
+      if (!inv) return false
+      loseItem(econCtx(ctx), inv.id, 1, 'handed over')
+      return true
+    },
+    fight: (template, count, reason) => {
+      const foes = spawnNpcs(ctx, template, count, reason)
+      startCombat(combatCtx(ctx), foes.map(n => n.id))
+    },
+    newThread: (title, summary, goal) => addThread(ctx, title, summary, goal),
+    awardIp: (amount, reason) => awardIp(ctx.s, ctx.events, amount, reason),
+  }
+}
+
 function healCtx(ctx: Ctx): HealCtx {
   return { s: ctx.s, rng: ctx.rng, events: ctx.events, newId: prefix => newId(ctx, prefix), content: ctx.content }
 }
@@ -579,14 +615,14 @@ const handlers: Handlers = {
       ctx.s.locations.push({ id, name: a.name, district: a.district, description: a.description, visited: false, notes: [] })
       ctx.events.push({ type: 'LocationAdded', id, name: a.name })
     }
-    if (a.enter) { enterLocation(ctx, id); mapForArrival(ctx, id) }
+    if (a.enter) { enterLocation(ctx, id); mapForArrival(ctx, id); arrivedAt(ctx, threadDeps(ctx), id) }
   },
 
   'location.enter': (ctx, a) => {
     if (!findLocation(ctx.s, a.id)) throw new ActionError(`No location ${a.id}`)
     const moved = ctx.s.locationId !== a.id
     enterLocation(ctx, a.id)
-    if (moved) mapForArrival(ctx, a.id)
+    if (moved) { mapForArrival(ctx, a.id); arrivedAt(ctx, threadDeps(ctx), a.id) }
   },
 
   'location.safe': (ctx, a) => {
@@ -683,8 +719,24 @@ const handlers: Handlers = {
     ctx.events.push({ type: 'ThreadAdded', id, title: a.title })
   },
 
+  'thread.plan': (ctx, a) => {
+    const t = findThread(ctx, a.id)
+    if (t.status !== 'open') throw new ActionError(`"${t.title}" is ${t.status}`)
+    applyPlan(ctx, t, a.plan)
+  },
+  'thread.attempt': (ctx, a) => attemptPath(ctx, threadDeps(ctx), a.id, a.stepId, a.pathId),
+  'thread.improvise': (ctx, a) => improvise(ctx, threadDeps(ctx), a.id, a.stepId, a.text, a.skill, a.difficulty),
+  'thread.planFailed': (ctx, a) => { findThread(ctx, a.id).planFailed = true },
+  'thread.stepDone': (ctx, a) => markStepDone(ctx, threadDeps(ctx), a.id, a.note),
+
   'thread.update': (ctx, a) => {
     const t = findThread(ctx, a.id)
+    // threads with steps advance one step at a time through the step rules
+    if (t.steps?.length && a.progressDelta > 0 && t.status === 'open' && !a.status) {
+      for (let i = 0; i < a.progressDelta && t.status === 'open'; i++) markStepDone(ctx, threadDeps(ctx), t.id, a.note ?? '')
+      if (a.known && t.known === false) { t.known = true; ctx.events.push({ type: 'ThreadRevealed', id: t.id, title: t.title }) }
+      return
+    }
     const before = { progress: t.progress, status: t.status }
     if (a.status) t.status = a.status
     t.progress = Math.max(0, t.progress + a.progressDelta)

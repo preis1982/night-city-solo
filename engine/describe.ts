@@ -17,6 +17,12 @@ export function describeEvent(e: GameEvent, s?: GameState): string {
     case 'SceneClosed': return `Scene ${e.no} closed. Chaos ${e.chaosDelta >= 0 ? '+' : ''}${e.chaosDelta} → ${e.chaos}.`
     case 'ChaosChanged': return `Chaos ${e.from} → ${e.to}.`
     case 'ThreadAdded': return `New thread: ${e.title}`
+    case 'ThreadPlanned': return `"${e.title}" — to finish it: ${e.steps.join(' → ')}`
+    case 'ThreadStepDone': return `"${e.title}": ✓ ${e.step}${e.how ? ` (${e.how})` : ''}${e.left ? ` — ${e.left} step${e.left > 1 ? 's' : ''} left` : ''}`
+    case 'ThreadPathFailed': return `"${e.title}": ✗ ${e.path} — that way is closed now.${e.pathsLeft ? ` ${e.pathsLeft} other way${e.pathsLeft > 1 ? 's' : ''} left` : ''}${e.canImprovise ? `${e.pathsLeft ? ', or' : ' Only'} a plan of your own` : ''}${!e.pathsLeft && !e.canImprovise ? ' No way left through this step.' : ''}`
+    case 'ThreadStepFailed': return `"${e.title}": "${e.step}" botched; moving on without it.`
+    case 'ThreadSetback': return `"${e.title}": SETBACK at "${e.step}". Only the hard way is left.`
+    case 'ThreadDeadEnd': return `"${e.title}": DEAD END — ${e.why}.${e.fallout ? ` Fallout: "${e.fallout}"` : ''}`
     case 'ThreadUpdated': return `Thread "${thread(e.id)}": ${e.status}, progress ${e.progress}${e.note ? ` — ${e.note}` : ''}`
     case 'NpcAdded': return `New NPC: ${e.name}${e.role ? ` (${e.role})` : ''}`
     case 'NpcNoted': return `${npc(e.id)}: ${e.note}`

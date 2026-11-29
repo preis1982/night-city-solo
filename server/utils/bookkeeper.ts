@@ -167,6 +167,8 @@ When in doubt, leave it out. Empty lists are normal.`
     // the main plot can't be abandoned by the bookkeeper, and only resolves from its final stage
     const th = state.threads.find(x => x.id === t.id)
     if (th?.kind === 'main' && t.change === 'failed') { dropped.push('main plot: only the player can abandon it'); continue }
+    // threads with steps only dead-end through the dice (failed paths) or deadlines, never on the narrator's say-so
+    if (th?.steps?.length && t.change === 'failed') { dropped.push(`${th.title}: dead ends come from failed steps, not narration`); continue }
     if (th?.kind === 'main' && t.change === 'resolved' && th.stages?.length && th.progress < th.stages.length - 1) { dropped.push('main plot: not at its final stage yet'); continue }
     const note = t.note.trim() || undefined
     if (t.change === 'advanced') raw.push({ type: 'thread.update', id: t.id, progressDelta: 1, note, known: true })

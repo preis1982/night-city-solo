@@ -115,6 +115,8 @@ export default defineEventHandler(async (event) => {
 
   // fold older narration of this scene into the rolling summary, after the player already has their turn
   void updateSceneDigest(id)
+  // new leads from this turn get their steps
+  if (state.threads.some(t => t.status === 'open' && !t.steps?.length && !t.planFailed)) void planOpenThreads(id)
 
   return {
     state,

@@ -1,3 +1,4 @@
+import { stepBrief } from '~~/engine/threads'
 import { combatSummary } from '~~/engine/combat'
 import { describeEvent } from '~~/engine/describe'
 import { mapSummary } from '~~/engine/grid'
@@ -9,7 +10,7 @@ import type { ChatMessage } from './ollama'
 // The last build of each call is kept per campaign for the inspector.
 
 /** Includes the system prompt. The planner's system prompt (rules, table list, examples) is large by itself. */
-export const BUDGET = { planner: 2600, narrator: 2600, bookkeeper: 1400, digest: 1800 } as const
+export const BUDGET = { planner: 2600, narrator: 2600, bookkeeper: 1400, digest: 1800, threadplan: 1600 } as const
 export type CallName = keyof typeof BUDGET
 
 export interface Section {
@@ -148,7 +149,8 @@ export function threadsSection(s: GameState, opts: { secrets: boolean }): { here
   const line = (t: Thread) => {
     const stage = t.stages?.length ? ` [stage ${Math.min(t.progress, t.stages.length - 1) + 1}/${t.stages.length}: ${t.stages[Math.min(t.progress, t.stages.length - 1)]}]` : ''
     const who = [...new Set([t.giverId, ...(t.npcIds ?? [])])].map(name).filter(Boolean).join(', ')
-    return `- ${t.kind === 'main' ? 'MAIN ' : ''}"${t.title}" [id ${t.id}]${stage} goal: ${t.goal ?? '?'}${who ? ` | people: ${who}` : ''}${opts.secrets && t.plotLink ? ` | ties to plot: ${t.plotLink}` : ''}${t.notes.length ? ` | latest: ${t.notes.at(-1)}` : ''}`
+    const steps = t.steps?.length ? ` | ${stepBrief(t)}` : ''
+    return `- ${t.kind === 'main' ? 'MAIN ' : ''}"${t.title}" [id ${t.id}]${t.steps?.length ? '' : stage} goal: ${t.goal ?? '?'}${steps}${t.deadline ? ` | DUE ${t.deadline}` : ''}${who ? ` | people: ${who}` : ''}${opts.secrets && t.plotLink ? ` | ties to plot: ${t.plotLink}` : ''}${t.notes.length ? ` | latest: ${t.notes.at(-1)}` : ''}`
   }
   return {
     here: here.length ? `THREADS IN PLAY HERE:\n${here.map(line).join('\n')}` : '',
