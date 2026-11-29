@@ -59,6 +59,26 @@ const sneaking = computed(() => props.state.stealth?.status === 'active')
 const tacticalStealth = computed(() => sneaking.value && !!props.state.stealth?.tactical && !!map.value)
 const activeGuards = computed(() => (props.state.stealth?.guardIds ?? []).filter(id => props.state.npcs.find(n => n.id === id)?.status === 'active'))
 const zones = computed(() => (tacticalStealth.value ? detectionZones(map.value!, props.state.stealth!, activeGuards.value) : new Set<string>()))
+/** patrol waypoints of active guards (where they will walk), and spots being searched */
+const routeCells = computed(() => {
+  const out = new Set<string>()
+  if (!tacticalStealth.value) return out
+  for (const id of activeGuards.value) {
+    const g = props.state.stealth!.guardState?.[id]
+    for (const p of g?.route ?? []) out.add(`${p.x},${p.y}`)
+  }
+  return out
+})
+const searchCells = computed(() => {
+  const out = new Set<string>()
+  if (!tacticalStealth.value) return out
+  for (const id of activeGuards.value) {
+    const g = props.state.stealth!.guardState?.[id]
+    const p = g?.investigate ?? g?.searchAt
+    if (p) out.add(`${p.x},${p.y}`)
+  }
+  return out
+})
 const stepCells = computed(() => (tacticalStealth.value ? stealthMoves(map.value!) : new Set<string>()))
 const ARROW: Record<string, string> = { '1,0': '→', '1,1': '↘', '0,1': '↓', '-1,1': '↙', '-1,0': '←', '-1,-1': '↖', '0,-1': '↑', '1,-1': '↗' }
 const facingArrow = (id: string) => {
@@ -177,7 +197,7 @@ function clickCell(x: number, y: number, ev?: MouseEvent) {
       <template v-for="(row, y) in map.tiles" :key="y">
         <div
           v-for="(ch, x) in row" :key="`${x},${y}`"
-          class="cell" :class="[KIND[ch], { reach: reachable.has(`${x},${y}`) || stepCells.has(`${x},${y}`), walk: canWalk(ch, x, y), watched: watched.has(`${x},${y}`) || zones.has(`${x},${y}`), blind: tacticalStealth && !'#co'.includes(ch) && !zones.has(`${x},${y}`) }]"
+          class="cell" :class="[KIND[ch], { reach: reachable.has(`${x},${y}`) || stepCells.has(`${x},${y}`), walk: canWalk(ch, x, y), watched: watched.has(`${x},${y}`) || zones.has(`${x},${y}`), blind: tacticalStealth && !'#co'.includes(ch) && !zones.has(`${x},${y}`), route: routeCells.has(`${x},${y}`), search: searchCells.has(`${x},${y}`) }]"
           :style="{ gridColumn: x + 1, gridRow: y + 1 }"
           :title="cellTitle(ch, x, y)"
           @click="clickCell(x, y)"
@@ -210,6 +230,8 @@ function clickCell(x: number, y: number, ev?: MouseEvent) {
       <span v-if="sneaking"><i class="tk guard">G</i>guard (unaware)</span>
       <span v-if="sneaking"><i class="sw floor watched" />{{ tacticalStealth ? 'detection zone' : 'watched by a guard' }}</span>
       <span v-if="tacticalStealth"><i class="sw floor blind" />blind spot</span>
+      <span v-if="tacticalStealth"><i class="sw floor route" />patrol waypoint</span>
+      <span v-if="tacticalStealth && searchCells.size"><i class="sw floor search" />being searched</span>
       <span v-if="tacticalStealth"><i class="sw floor reach" />you can creep here</span>
       <span v-if="sneaking"><i class="objstar">★</i>objective</span>
       <span><i class="tk pc">N</i>you</span>
@@ -247,7 +269,7 @@ function clickCell(x: number, y: number, ev?: MouseEvent) {
 .gridwrap { --cell: var(--map-cell, clamp(16px, 2.1vw, 26px)); display: flex; flex-direction: column; gap: 6px; }
 .line { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .grid { display: grid; gap: 1px; background: #0a0d12; padding: 1px; width: max-content; max-width: 100%; overflow: auto; position: relative; border: 1px solid var(--line); }
-.cell { background: #1b2130; }
+.cell { background: #1b2130; position: relative; }
 .cell.walk { cursor: pointer; }
 .cell.walk:hover { background: #2a3245; box-shadow: inset 0 0 0 1px #f3e60088; }
 .cell.wall { background: #8a93a8; }
@@ -258,6 +280,10 @@ function clickCell(x: number, y: number, ev?: MouseEvent) {
 .cell.watched { background-image: linear-gradient(#ff3b5c40, #ff3b5c40); }
 .cell.blind { background-image: linear-gradient(#2ecc7126, #2ecc7126); }
 .sw.blind { background: #1d3a2c; }
+.cell.route::after { content: ''; position: absolute; inset: 40%; border-radius: 50%; background: #ff9f1c99; }
+.cell.search { box-shadow: inset 0 0 0 2px #ff9f1c; }
+.sw.route { background: radial-gradient(circle, #ff9f1c99 25%, transparent 30%), #1d3a2c; }
+.sw.search { box-shadow: inset 0 0 0 2px #ff9f1c; }
 .token { position: relative; }
 .facing { position: absolute; right: -6px; bottom: -6px; font-size: 11px; color: #ff9f1c; text-shadow: 0 0 3px #000, 0 0 3px #000; }
 .objective { z-index: 2; display: grid; place-items: center; color: var(--neon); font-size: 18px; text-shadow: 0 0 6px var(--neon); pointer-events: none; }

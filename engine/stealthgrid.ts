@@ -21,25 +21,54 @@ export interface GuardState {
   investigateTurns: number
   /** talked down / paid off: ignores the intruder for a while */
   ignoreTurns: number
+  /** standing at a waypoint, looking around (turns left) */
+  lookTurns?: number
+  /** searching around a point after investigating it (turns left) */
+  searchTurns?: number
+  searchAt?: Pos
 }
+
+export const RADIO_RANGE = 8
+export const SEARCH_TURNS = 3
 
 const DIRS: [number, number][] = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]]
 const sign = (n: number) => (n > 0 ? 1 : n < 0 ? -1 : 0)
 const key = (p: Pos) => `${p.x},${p.y}`
 
-/** Give each guard a facing and a short patrol route around their post. */
-export function initGuards(map: SceneMap, rng: Rng, ids: string[]): Record<string, GuardState> {
+/**
+ * Give each guard a facing and a patrol route with purpose: from their post through doors, past the objective
+ * and out to a far corner of their area, then back. Guards share the site, so they spread over different points.
+ */
+export function initGuards(map: SceneMap, rng: Rng, ids: string[], target?: Pos): Record<string, GuardState> {
   const out: Record<string, GuardState> = {}
+  const claimed = new Set<string>()
+  const doors: Pos[] = []
+  for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (map.tiles[y]![x] === 'd') doors.push({ x, y })
   for (const id of ids) {
     const post = map.tokens[id]
     if (!post) continue
-    const nearby: Pos[] = []
-    for (let y = post.y - 4; y <= post.y + 4; y++) for (let x = post.x - 4; x <= post.x + 4; x++) {
-      const p = { x, y }
-      if (distance(p, post) >= 2 && isFree(map, p, id)) nearby.push(p)
+    const near = (p: Pos, r: number) => distance(p, post) <= r
+    const stand = (p: Pos) => {
+      // a free cell next to a point of interest (doors themselves block the way)
+      for (const [dx, dy] of [[0, 0], ...DIRS]) { const q = { x: p.x + dx!, y: p.y + dy! }; if (q.x >= 0 && q.y >= 0 && q.x < map.w && q.y < map.h && isFree(map, q, id)) return q }
+      return null
     }
-    const route = [post]
-    for (let i = 0; i < 2 && nearby.length; i++) route.push(nearby.splice(Math.floor(rng.next() * nearby.length), 1)[0]!)
+    const points: Pos[] = []
+    const door = doors.filter(d => near(d, 9) && !claimed.has(key(d))).sort(() => rng.next() - 0.5)[0]
+    if (door) { const q = stand(door); if (q) { points.push(q); claimed.add(key(door)) } }
+    if (target && near(target, 10) && !claimed.has('target')) { const q = stand(target); if (q) { points.push(q); claimed.add('target') } }
+    // a far corner of their beat
+    let far: Pos | null = null, fd = -1
+    for (let y = post.y - 6; y <= post.y + 6; y++) for (let x = post.x - 6; x <= post.x + 6; x++) {
+      const p = { x, y }
+      if (x < 0 || y < 0 || x >= map.w || y >= map.h || !isFree(map, p, id) || claimed.has(key(p))) continue
+      const d = distance(p, post) + rng.next()
+      if (d > fd) { fd = d; far = p }
+    }
+    if (far) { points.push(far); claimed.add(key(far)) }
+    // walk them as a loop, ordered by angle around the post
+    points.sort((p, q) => Math.atan2(p.y - post.y, p.x - post.x) - Math.atan2(q.y - post.y, q.x - post.x))
+    const route = [post, ...points.filter(p => distance(p, post) >= 2)]
     out[id] = { facing: DIRS[Math.floor(rng.next() * DIRS.length)]!, route, idx: 1 % route.length, investigateTurns: 0, ignoreTurns: 0 }
   }
   return out
@@ -95,31 +124,54 @@ function face(g: GuardState, from: Pos, to: Pos) {
   if (f[0] || f[1]) g.facing = f
 }
 
+const turn90 = (f: [number, number]): [number, number] => [-f[1] as number, f[0]] as [number, number]
+
 /**
- * Every guard takes a step: hunting (alarmed), investigating, or patrolling.
- * Returns ids of guards who are now looking toward something new (for narration).
+ * Every guard takes a step:
+ * - alarmed: hunt the intruder's LAST KNOWN position (not where they really are), then search around it;
+ * - investigating: walk to the point, then search around it for a few turns;
+ * - patrolling: walk the route, stopping to look around at each waypoint.
  */
 export function guardsAct(map: SceneMap, inf: Infiltration, activeGuards: string[], rng: Rng) {
-  const pc = map.tokens.pc
   const level = alertLevel(inf.alert)
   for (const id of activeGuards) {
     const g = inf.guardState?.[id]
     const p = map.tokens[id]
     if (!g || !p) continue
     if (g.ignoreTurns > 0) { g.ignoreTurns -= 1; continue }
-    // alarmed guards hunt the intruder's real position
-    if (level === 'alarmed' && pc) { g.investigate = { ...pc }; g.investigateTurns = Math.max(g.investigateTurns, 1) }
+    if (level === 'alarmed' && inf.lastSeen && !(g.investigate && g.investigateTurns > 0) && !(g.searchTurns && g.searchTurns > 0)) {
+      g.investigate = { ...inf.lastSeen }
+      g.investigateTurns = 4
+    }
     let goal: Pos | undefined
     if (g.investigate && g.investigateTurns > 0) {
       goal = g.investigate
       g.investigateTurns -= 1
-      if (distance(p, goal) <= 1) { face(g, p, goal); g.investigate = undefined; g.investigateTurns = 0; continue }
+      if (distance(p, goal) <= 1) {
+        face(g, p, goal)
+        g.searchAt = { ...goal }
+        g.searchTurns = SEARCH_TURNS
+        g.investigate = undefined
+        g.investigateTurns = 0
+        continue
+      }
+    }
+    else if (g.searchTurns && g.searchTurns > 0 && g.searchAt) {
+      // poke around the spot: a step to a nearby cell, eyes in a new direction
+      g.searchTurns -= 1
+      const options = DIRS.map(([dx, dy]) => ({ x: g.searchAt!.x + dx * 2, y: g.searchAt!.y + dy * 2 })).filter(q => q.x >= 0 && q.y >= 0 && q.x < map.w && q.y < map.h && isFree(map, q, id))
+      const q = options[Math.floor(rng.next() * options.length)]
+      if (q) { const from = { ...p }; const to = stepToward(map, id, q, 1); if (to) face(g, from, to) }
+      else g.facing = DIRS[Math.floor(rng.next() * DIRS.length)]!
+      if (!g.searchTurns) g.searchAt = undefined
+      continue
     }
     else {
       g.investigate = undefined
+      if (g.lookTurns && g.lookTurns > 0) { g.lookTurns -= 1; g.facing = turn90(g.facing); continue }
       const wp = g.route[g.idx]
       if (!wp) continue
-      if (distance(p, wp) === 0) { g.idx = (g.idx + 1) % g.route.length; continue }
+      if (distance(p, wp) === 0) { g.idx = (g.idx + 1) % g.route.length; g.lookTurns = 1; g.facing = turn90(g.facing); continue }
       goal = wp
     }
     const from = { ...p }
@@ -127,6 +179,23 @@ export function guardsAct(map: SceneMap, inf: Infiltration, activeGuards: string
     if (to) face(g, from, to)
     else g.facing = DIRS[Math.floor(rng.next() * DIRS.length)]! // blocked: look around
   }
+}
+
+/** A guard who found something calls it in: others within radio range come to check (if not busy). */
+export function radio(map: SceneMap, inf: Infiltration, activeGuards: string[], from: string[], at: Pos): string[] {
+  const called: string[] = []
+  for (const id of activeGuards) {
+    if (from.includes(id)) continue
+    const g = inf.guardState?.[id]
+    const p = map.tokens[id]
+    if (!g || !p || g.ignoreTurns > 0 || (g.investigate && g.investigateTurns > 0)) continue
+    if (from.some(f => map.tokens[f] && distance(map.tokens[f]!, p) <= RADIO_RANGE)) {
+      g.investigate = { ...at }
+      g.investigateTurns = INVESTIGATE_TURNS
+      called.push(id)
+    }
+  }
+  return called
 }
 
 /** Send guards to look at a point (noise, body, a sighting). */

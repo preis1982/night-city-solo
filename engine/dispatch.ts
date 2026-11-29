@@ -4,7 +4,7 @@ import type { ContentRegistry } from './content/registry'
 import { askOracle, rollTable, type TableResult } from './content/roller'
 import { createRng, type Rng } from './rng'
 import { statForSkill } from './skills'
-import { CONE_HALF_ANGLE, withinAngle, bodiesSpotted, clampAlert, CONVINCED_TURNS, DISTRACT_TURNS, guardsAct, initGuards, investigate, noticers, sees, stealthMoves, watchers } from './stealthgrid'
+import { CONE_HALF_ANGLE, withinAngle, bodiesSpotted, clampAlert, CONVINCED_TURNS, DISTRACT_TURNS, guardsAct, initGuards, investigate, noticers, radio, sees, stealthMoves, watchers } from './stealthgrid'
 import { alertDv, alertEvent, APPROACH_IDS, APPROACHES, BRIBE_COST, creepForward, InfiltrationInputSchema, objectivePoint, SECURITY_DV, stageDv, type Approach } from './stealth'
 import { CyberError, install, removeImplant, therapy, THERAPY_COST_PER_DAY, type CyberCtx } from './cyber'
 import { awardIp, IP, luckMax, MAX_RANK, MAX_SKILL, rankCost, ROLES, skillCost } from './roles'
@@ -362,6 +362,8 @@ function endStealthTurn(ctx: Ctx, skipDetection = false) {
     inf.alert = clampAlert(inf.alert + 2)
     investigate(inf, [by], map.tokens[body]!)
     ctx.events.push({ type: 'BodyFound', body, bodyName: nameOf(ctx)(body), by, byName: nameOf(ctx)(by) })
+    const called = radio(map, inf, guards, [by], map.tokens[body]!)
+    if (called.length) ctx.events.push({ type: 'GuardsRadioed', by: nameOf(ctx)(by), called: called.map(nameOf(ctx)), what: 'a body' })
   }
   alertEvent(ctx.events, before, inf.alert, 'a body was found')
   if (!skipDetection) {
@@ -377,6 +379,11 @@ function endStealthTurn(ctx: Ctx, skipDetection = false) {
       if (!c.success) {
         inf.alert = clampAlert(inf.alert + (spotted ? 3 : 1))
         investigate(inf, seenBy, pc)
+        inf.lastSeen = { ...pc }
+        if (spotted || inf.alert >= 2) {
+          const called = radio(map, inf, guards, seenBy, pc)
+          if (called.length) ctx.events.push({ type: 'GuardsRadioed', by: nameOf(ctx)(g), called: called.map(nameOf(ctx)), what: spotted ? 'an intruder' : 'movement' })
+        }
       }
       ctx.events.push({ type: 'Detection', guard: g, guardName: nameOf(ctx)(g), success: c.success, dv, total: c.total, spotted })
       alertEvent(ctx.events, b2, inf.alert, spotted ? `${nameOf(ctx)(g)} spotted you` : `${nameOf(ctx)(g)} noticed something`)
@@ -978,7 +985,7 @@ const handlers: Handlers = {
         const at = map.tokens[g.id]
         if (at && distance(at, map.tokens.pc) < 4) { delete map.tokens[g.id]; ensureOnMap(map, ctx.rng, g.id, 'medium') }
       }
-      Object.assign(ctx.s.stealth, { tactical: true, guardState: initGuards(map, ctx.rng, guards.map(g => g.id)), bodies: [], bodiesFound: [], turns: 0, start: { ...map.tokens.pc } })
+      Object.assign(ctx.s.stealth, { tactical: true, guardState: initGuards(map, ctx.rng, guards.map(g => g.id), ctx.s.stealth.target), bodies: [], bodiesFound: [], turns: 0, start: { ...map.tokens.pc } })
     }
     ctx.events.push({ type: 'InfiltrationStarted', objective: a.plan.objective, security: a.plan.security, stages: a.plan.stages.length, guards: guards.length })
   },

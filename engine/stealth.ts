@@ -51,6 +51,8 @@ export interface Infiltration extends InfiltrationInput {
   /** tactical mode: one cell per turn on the scene map, guards with cones */
   tactical?: boolean
   guardState?: Record<string, import('./stealthgrid').GuardState>
+  /** where a guard last saw (or thought they saw) the intruder: alarmed guards hunt here, not your real position */
+  lastSeen?: { x: number, y: number }
   /** guards taken down (their tokens stay where they fell) */
   bodies?: string[]
   bodiesFound?: string[]

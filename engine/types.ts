@@ -383,6 +383,7 @@ export type GameEvent =
   | { type: 'NpcFled', id: string, name: string }
   | { type: 'DeathSave', roll: number, target: number, survived: boolean }
   | { type: 'CombatEnded', outcome: 'victory' | 'fled' | 'defeat' | 'ended' }
+  | { type: 'GuardsRadioed', by: string, called: string[], what: string }
   | { type: 'ClockTicked', id: string, name: string, from: number, to: number, size: number, reason: string, known: boolean }
   | { type: 'FactionMoved', id: string, name: string, goal: string, moves: number, threadLost?: string, known: boolean }
   | { type: 'HeatChanged', who: string, name: string, from: number, to: number, reason: string }

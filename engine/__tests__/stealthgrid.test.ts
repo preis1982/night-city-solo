@@ -127,3 +127,36 @@ describe('tactical stealth', () => {
     expect(zones.size).toBeGreaterThan(0)
   })
 })
+
+import { createRng } from '../rng'
+import { guardsAct, radio } from '../stealthgrid'
+describe('smarter guards', () => {
+  it('patrol routes have purpose: more than a couple of points, spread across the site', () => {
+    const s = site(4)
+    const routes = s.stealth!.guardIds.map(id => s.stealth!.guardState![id]!.route)
+    expect(routes.some(r => r.length >= 3)).toBe(true)
+    const far = routes.flatMap(r => r.slice(1)).some(p => distance(p, r0(routes)) >= 4)
+    expect(far).toBe(true)
+    function r0(rs: typeof routes) { return rs[0]![0]! }
+  })
+  it('a guard who notices something radios the others in range', () => {
+    const s = site(5)
+    const map = s.scene!.map!
+    const ids = guards(s)
+    const called = radio(map, s.stealth!, ids, [ids[0]!], map.tokens.pc!)
+    expect(called.length).toBeGreaterThan(0)
+    for (const id of called) expect(s.stealth!.guardState![id]!.investigate).toEqual(map.tokens.pc)
+  })
+  it('alarmed guards hunt where they last saw you, then search there', () => {
+    const s = site(6)
+    const map = s.scene!.map!
+    const inf = s.stealth!
+    inf.alert = 5
+    inf.lastSeen = { ...map.tokens[guards(s)[0]!]! }
+    const rng = createRng(1)
+    for (let i = 0; i < 12; i++) guardsAct(map, inf, guards(s), rng)
+    const g = inf.guardState![guards(s)[0]!]!
+    expect(g.investigate === undefined || distance(g.investigate, inf.lastSeen) === 0).toBe(true)
+    expect(Object.values(inf.guardState!).some(x => x.searchTurns !== undefined || x.searchAt !== undefined || x.investigate)).toBe(true)
+  })
+})
