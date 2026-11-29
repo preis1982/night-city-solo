@@ -15,8 +15,9 @@ import { createWorld, enterLocation, findLocation, WorldInputSchema } from './wo
 import { buildCharacter, CharacterInputSchema } from './chargen'
 import { netAct, NetError, startNetrun } from './netrun'
 import { heatFromEvents, heatTrouble } from './heat'
+import { clocksFromEvents } from './clocks'
 import { acceptGig, changeRep, GigError, postBoard, settleGig } from './gigs'
-import { applyPlan, arrivedAt, attemptPath, checkDeadlines, improvise, markStepDone, resolvePendingFights, ThreadError, ThreadPlanSchema, type ThreadDeps } from './threads'
+import { deadEnd, applyPlan, arrivedAt, attemptPath, checkDeadlines, improvise, markStepDone, resolvePendingFights, ThreadError, ThreadPlanSchema, type ThreadDeps } from './threads'
 import { buildMap, distance, MapInputSchema, stepTo, stepToward, type SceneMap } from './grid'
 import { buildLayout, LayoutSpecSchema, mapFromLayout } from './mapbuild'
 import { autofire, reload, suppress, throwGrenade } from './combat2'
@@ -226,6 +227,7 @@ export function dispatch(prev: GameState, action: Action, content: ContentRegist
       ctx.events.push({ type: 'ThreadAdded', id, title: t.title })
       return id
     })
+    clocksFromEvents(ctx.s, ctx.rng, ctx.events, { deadEnd: (t, why) => deadEnd(ctx, threadDeps(ctx), t, why) })
     // hired crew leave when the contract runs out (not mid-fight); the dead are gone
     for (const c of [...(s.crew ?? [])]) {
       const n = s.npcs.find(x => x.id === c.npcId)

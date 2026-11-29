@@ -103,6 +103,8 @@ export interface Faction {
   notes: string[]
   secret?: string
   known: boolean
+  /** progress toward its goal (engine/clocks.ts) */
+  clock?: { filled: number, size: number, moves: number }
 }
 
 export interface Location {
@@ -381,6 +383,8 @@ export type GameEvent =
   | { type: 'NpcFled', id: string, name: string }
   | { type: 'DeathSave', roll: number, target: number, survived: boolean }
   | { type: 'CombatEnded', outcome: 'victory' | 'fled' | 'defeat' | 'ended' }
+  | { type: 'ClockTicked', id: string, name: string, from: number, to: number, size: number, reason: string, known: boolean }
+  | { type: 'FactionMoved', id: string, name: string, goal: string, moves: number, threadLost?: string, known: boolean }
   | { type: 'HeatChanged', who: string, name: string, from: number, to: number, reason: string }
   | { type: 'HeatTrouble', who: string, name: string, text: string }
   | { type: 'CrewJoined', id: string, name: string, until?: string, fee?: number }

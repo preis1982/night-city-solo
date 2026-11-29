@@ -153,6 +153,9 @@ function act(a: Action) { emit('act', a, false); setTimeout(load, 400) }
           <div class="small">Wants: {{ f.goal }}</div>
           <div class="small">Attitude to {{ w.pc }}: <span class="att" :class="f.attitude">{{ f.attitude }}</span></div>
           <div class="small dim">Members: {{ w.npcs.filter(n => n.factionId === f.id && show(n.known)).map(n => n.name).join(', ') || '—' }}</div>
+          <div v-if="f.clock" class="clock" :title="`${f.name}'s progress toward their goal: fills with time, set back when you act against them. ${f.clock.moves} move(s) made.`">
+            <span v-for="i in f.clock.size" :key="i" :class="{ on: i <= f.clock.filled }" /><span class="dim small">&nbsp;{{ f.clock.filled }}/{{ f.clock.size }}{{ f.clock.moves ? ` · ${f.clock.moves} move${f.clock.moves > 1 ? 's' : ''} made` : '' }}</span>
+          </div>
           <div v-if="f.notes.length" class="notes small"><div v-for="(x, i) in f.notes.slice(-3)" :key="i">· {{ x }}</div></div>
           <div v-if="spoilers && f.secret" class="small secret">Secret: {{ f.secret }}</div>
         </div>
@@ -193,4 +196,7 @@ select.att { padding: 1px 4px; font-size: 12px; }
 .mini { padding: 1px 8px; font-size: 12px; }
 .small { font-size: 12px; }
 .dim { color: var(--dim); }
+.clock { display: flex; align-items: center; gap: 2px; }
+.clock > span:not(.dim) { width: 14px; height: 8px; border: 1px solid var(--line); background: var(--panel-2); }
+.clock > span.on { background: var(--warn); border-color: var(--warn); }
 </style>

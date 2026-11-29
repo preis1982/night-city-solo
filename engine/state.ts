@@ -55,6 +55,7 @@ export function migrateState(s: GameState): GameState {
   s.pc.humanity ??= s.pc.stats.EMP * 10
   s.pc.cyberware ??= []
   s.stealth ??= null
+  for (const f of s.factions) f.clock ??= { filled: 1, size: 6, moves: 0 }
   return s
 }
 

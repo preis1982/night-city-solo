@@ -162,7 +162,7 @@ export function threadsSection(s: GameState, opts: { secrets: boolean }): { here
 export function worldSection(s: GameState, opts: { secrets: boolean }): string {
   if (!s.world) return ''
   const bb = s.world.bigBad.kind === 'npc' ? s.npcs.find(n => n.id === s.world!.bigBad.id)?.name : fac(s, s.world.bigBad.id)?.name
-  const factions = s.factions.filter(f => opts.secrets || f.known).map(f => `${f.name} (${f.kind}, ${f.attitude} to the player, wants ${clip(f.goal, 80)})`).join('; ')
+  const factions = s.factions.filter(f => opts.secrets || f.known).map(f => `${f.name} (${f.kind}, ${f.attitude} to the player, wants ${clip(f.goal, 80)}${f.clock && f.clock.filled >= 4 ? `; CLOSE to making their move, ${f.clock.filled}/${f.clock.size}: show signs of it` : ''}${f.clock?.moves ? `; has made ${f.clock.moves} move(s) already` : ''})`).join('; ')
   return [
     `PREMISE: ${clip(s.world.premise, 500)}${s.world.tone ? ` (tone: ${s.world.tone})` : ''}`,
     opts.secrets && bb ? `BIG BAD (secret unless revealed): ${bb}` : '',

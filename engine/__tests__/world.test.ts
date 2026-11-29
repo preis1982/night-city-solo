@@ -139,3 +139,31 @@ describe('safehouses', () => {
     expect(state.locations[0]!.safe).toBe(false)
   })
 })
+
+describe('faction clocks', () => {
+  const withFaction = () => {
+    let { state: s } = run(createInitialState('w', 7), { type: 'thread.add', title: 'Beat them to it' })
+    s.factions.push({ id: 'f-x', name: 'The Syndicate', kind: 'gang', goal: 'take the docks', attitude: 'hostile', notes: [], known: true })
+    s.threads[0]!.factionIds = ['f-x']
+    return s
+  }
+  it('time passing fills the clock; a full clock is a move and the tied thread dead-ends', () => {
+    let s = withFaction()
+    let moved = false
+    for (let i = 0; i < 12 && !moved; i++) {
+      const r = run(s, { type: 'rest', days: 5 })
+      s = r.state
+      if (r.events.some(e => e.type === 'FactionMoved')) moved = true
+    }
+    expect(moved).toBe(true)
+    expect(s.threads[0]!.status).toBe('failed')
+    expect(s.threads[0]!.deadEnd).toMatch(/got there first/)
+  })
+  it('finishing a thread against them sets the clock back', () => {
+    let s = withFaction()
+    s = run(s, { type: 'rest', days: 1 }).state
+    s.factions[0]!.clock = { filled: 4, size: 6, moves: 0 }
+    s = run(s, { type: 'thread.update', id: s.threads[0]!.id, status: 'resolved', progressDelta: 0 }).state
+    expect(s.factions[0]!.clock!.filled).toBe(2)
+  })
+})
