@@ -165,6 +165,8 @@ export interface Npc {
   factionId?: string
   /** where they can usually be found */
   locationId?: string
+  /** on the player's side in a fight (crew) */
+  ally?: boolean
   plotRole?: 'key' | 'big-bad' | 'contact' | 'minor'
   /** GM-only */
   secret?: string
@@ -322,6 +324,8 @@ export interface GameState {
   locations: Location[]
   /** where the player character currently is */
   locationId?: string
+  /** people working with the character: hired by the day, or friends who joined */
+  crew?: { npcId: string, until?: string, feePerDay?: number }[]
   /** jobs on offer from the fixers, and the date they were posted */
   gigOffers?: GigOffer[]
   gigBoardDate?: string
@@ -373,6 +377,8 @@ export type GameEvent =
   | { type: 'NpcFled', id: string, name: string }
   | { type: 'DeathSave', roll: number, target: number, survived: boolean }
   | { type: 'CombatEnded', outcome: 'victory' | 'fled' | 'defeat' | 'ended' }
+  | { type: 'CrewJoined', id: string, name: string, until?: string, fee?: number }
+  | { type: 'CrewLeft', id: string, name: string, reason: string }
   | { type: 'Reloaded', weapon: string, ammo: string, ap: boolean }
   | { type: 'OutOfAmmo', weapon: string }
   | { type: 'Autofire', weapon: string, target: string, targetName: string, total: number, dv: number, hit: boolean, multiplier: number }

@@ -147,6 +147,9 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('thread.improvise'), id: z.string(), stepId: z.string().optional(), text: z.string().min(1).max(200), skill: z.string().min(1).max(40), difficulty: z.enum(Object.keys(DIFFICULTY_DV) as [Difficulty, ...Difficulty[]]) }),
   z.object({ type: z.literal('thread.planFailed'), id: z.string() }),
   z.object({ type: z.literal('gig.board') }),
+  z.object({ type: z.literal('crew.hire'), template: TableId, days: z.number().int().min(1).max(14).default(1) }),
+  z.object({ type: z.literal('crew.recruit'), id: z.string() }),
+  z.object({ type: z.literal('crew.dismiss'), id: z.string() }),
   z.object({ type: z.literal('netrun.start'), target: z.string().min(1).max(120), security: z.enum(['lax', 'standard', 'tight']).default('standard') }),
   z.object({ type: z.literal('netrun.act'), action: z.enum(['backdoor', 'slide', 'zap', 'eyedee', 'control', 'jackout']) }),
   z.object({ type: z.literal('pc.create'), character: CharacterInputSchema }),
@@ -216,6 +219,12 @@ export function dispatch(prev: GameState, action: Action, content: ContentRegist
     resolvePendingFights(ctx, threadDeps(ctx))
     checkDeadlines(ctx, threadDeps(ctx))
     if (s.gigOffers?.length) s.gigOffers = s.gigOffers.filter(o => o.expires >= s.date)
+    // hired crew leave when the contract runs out (not mid-fight); the dead are gone
+    for (const c of [...(s.crew ?? [])]) {
+      const n = s.npcs.find(x => x.id === c.npcId)
+      if (!n || n.status === 'dead') leaveCrew(ctx, c.npcId, 'gone')
+      else if (c.until && s.date > c.until && !s.combat) leaveCrew(ctx, c.npcId, 'contract over')
+    }
   }
   catch (e) {
     if (e instanceof ActionError) throw e
@@ -416,6 +425,18 @@ function mapForArrival(ctx: Ctx, locationId: string) {
   const place = findLocation(ctx.s, locationId)
   if (place?.mapLayout) installMap(ctx, mapFromLayout(place.mapLayout), 'saved', place.name)
   else scene.map = undefined
+}
+
+const MAX_CREW = 3
+/** eddies per day to hire help, by how good they are */
+const HIRE_RATE: Record<string, number> = { mook: 120, lieutenant: 300, miniboss: 700 }
+
+function leaveCrew(ctx: Ctx, npcId: string, reason: string) {
+  ctx.s.crew = (ctx.s.crew ?? []).filter(c => c.npcId !== npcId)
+  const n = ctx.s.npcs.find(x => x.id === npcId)
+  if (!n) return
+  n.ally = false
+  ctx.events.push({ type: 'CrewLeft', id: n.id, name: n.name, reason })
 }
 
 function addThread(ctx: Ctx, title: string, summary: string, goal: string, extra: Partial<Thread> = {}) {
@@ -823,6 +844,41 @@ const handlers: Handlers = {
       return `turrets open up on ${foe.name}: ${loss} damage${foe.hp < 1 ? ', down' : ''}`
     },
   }, a.action),
+  'crew.hire': (ctx, a) => {
+    if (ctx.s.combat) throw new ActionError('Not in the middle of a fight')
+    if ((ctx.s.crew ?? []).length >= MAX_CREW) throw new ActionError(`A crew of ${MAX_CREW} is all you can keep track of`)
+    const t = ctx.content.npc(a.template)
+    if (!t || !HIRE_RATE[t.tier]) throw new ActionError(`Nobody like that is for hire`)
+    if (t.behavior.includes('machine') || t.tier === 'boss') throw new ActionError(`${t.name} isn't for hire`)
+    const days = a.days ?? 1
+    const fee = HIRE_RATE[t.tier]! * days
+    if ((ctx.s.pc.eddies ?? 0) < fee) throw new ActionError(`${t.name} costs ${fee}eb for ${days} day${days > 1 ? 's' : ''}; you have ${ctx.s.pc.eddies ?? 0}eb`)
+    changeMoney(econCtx(ctx), -fee, `hired ${t.name} for ${days} day${days > 1 ? 's' : ''}`)
+    const [n] = spawnNpcs(ctx, a.template, 1, 'hired', `${t.name} (hired)`)
+    n!.hostile = false
+    n!.ally = true
+    n!.known = true
+    n!.attitude = 'friendly'
+    const until = addDays(ctx.s.date, days)
+    ;(ctx.s.crew ??= []).push({ npcId: n!.id, until, feePerDay: HIRE_RATE[t.tier] })
+    ctx.events.push({ type: 'CrewJoined', id: n!.id, name: n!.name, until, fee })
+  },
+  'crew.recruit': (ctx, a) => {
+    const n = findNpc(ctx, a.id)
+    if (n.status !== 'active') throw new ActionError(`${n.name} can't come along`)
+    if (!['friendly', 'allied'].includes(n.attitude ?? '')) throw new ActionError(`${n.name} isn't close enough to you to risk their neck (needs friendly or allied)`)
+    if ((ctx.s.crew ?? []).some(c => c.npcId === n.id)) throw new ActionError(`${n.name} is already with you`)
+    if ((ctx.s.crew ?? []).length >= MAX_CREW) throw new ActionError(`A crew of ${MAX_CREW} is all you can keep track of`)
+    n.ally = true
+    n.hostile = false
+    ;(ctx.s.crew ??= []).push({ npcId: n.id })
+    ctx.events.push({ type: 'CrewJoined', id: n.id, name: n.name })
+  },
+  'crew.dismiss': (ctx, a) => {
+    const n = findNpc(ctx, a.id)
+    if (ctx.s.combat) throw new ActionError('Not mid-fight')
+    leaveCrew(ctx, n.id, 'sent home')
+  },
   'gig.board': ctx => postBoard(ctx.s, ctx.content, ctx.rng, ctx.events, p => newId(ctx, p)),
   'gig.accept': (ctx, a) => { acceptGig(ctx.s, ctx.content, a.id, ctx.events, p => newId(ctx, p)) },
   'gig.decline': (ctx, a) => { ctx.s.gigOffers = (ctx.s.gigOffers ?? []).filter(o => o.id !== a.id) },

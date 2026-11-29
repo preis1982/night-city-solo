@@ -585,12 +585,15 @@ onMounted(async () => {
         <StealthPanel v-if="state.stealth && (state.stealth.status === 'active' || !state.combat)" :state="state" :busy="busy || thinking" @turn="menuTurn" />
         <CombatPanel v-if="state.combat" :state="state" :busy="busy || thinking" :focused="focusedNpc" @act="act($event, autoNarrate)" />
         <NetPanel v-if="state.netrun?.status === 'active' || !state.combat" :state="state" :busy="busy || thinking" @turn="menuTurn" />
+        <CrewPanel :state="state" :busy="busy || thinking" :templates="content?.npcs ?? []" @act="act($event, false)" @turn="menuTurn" />
         <GigPanel v-if="!state.combat && state.stealth?.status !== 'active'" :state="state" :busy="busy || thinking" @act="act($event, false)" @turn="menuTurn" />
         <ThreadsPanel :state="state" :busy="busy || thinking" :planning="planningThread" @turn="menuTurn" @act="act($event, false)" @plan="planSteps" />
         <CollapsiblePanel id="npcs" title="People">
           <template #summary><span class="dim small sumtext">{{ state.npcs.filter(x => x.status !== 'dead').length }}</span></template>
           <div v-for="n in state.npcs.filter(x => x.status !== 'dead')" :id="`npc-${n.id}`" :key="n.id" class="item" :class="[n.tier, { focused: focusedNpc === n.id }]">
-            <div class="small">{{ n.name }} <span class="dim">{{ n.templateId ? n.tier : n.role }}</span></div>
+            <div class="small">{{ n.name }} <span class="dim">{{ n.templateId ? n.tier : n.role }}</span><span v-if="n.ally" class="allytag"> · crew</span>
+              <button v-if="!n.ally && !n.hostile && n.status === 'active' && ['friendly', 'allied'].includes(n.attitude ?? '') && !state.combat" class="mini recruit" :disabled="busy || thinking" title="ask them to come along and watch your back" @click="menuTurn({ text: `I ask ${n.name} to come along and watch my back.`, actions: [{ type: 'crew.recruit', id: n.id }] })">recruit</button>
+            </div>
             <div v-if="n.maxHp" class="hp npchp"><div class="bar" :style="{ width: `${100 * (n.hp ?? 0) / n.maxHp}%` }" /><span>{{ n.hp }}/{{ n.maxHp }}</span></div>
             <div v-for="(note, i) in n.notes.slice(-2)" :key="i" class="dim small">· {{ note }}</div>
           </div>
@@ -684,6 +687,8 @@ onMounted(async () => {
 .modebadge span { font-weight: 400; letter-spacing: 0; color: var(--text); margin-left: 4px; }
 .safetag { color: var(--green); }
 .vendorsel { padding: 1px 4px; font-size: 12px; }
+.allytag { color: var(--success); }
+.recruit { margin-left: 6px; padding: 0 6px; font-size: 11px; }
 .sumtext { margin-left: 4px; text-transform: none; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
 .sline { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
 .scenebox { display: flex; flex-direction: column; gap: 2px; border-left: 2px solid var(--line); padding-left: 8px; }

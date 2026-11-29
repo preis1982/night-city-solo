@@ -209,3 +209,51 @@ describe('ammo, autofire, suppression, grenades', () => {
     expect(dodged).toBeGreaterThan(0)
   })
 })
+
+describe('crew', () => {
+  it('hired muscle fights on your side and leaves when the contract ends', () => {
+    let s = createInitialState('c', 4)
+    s.pc.eddies = 2000
+    s = run(s, { type: 'crew.hire', template: 'gang-enforcer', days: 2 }).state
+    const ally = s.npcs.find(n => n.ally)!
+    expect(s.pc.eddies).toBe(2000 - 240)
+    s = run(s, { type: 'npc.spawn', template: 'street-punk', count: 2 }, { type: 'combat.start' }).state
+    expect(s.combat!.order.some(c => c.id === ally.id)).toBe(true)
+    let allyShots = 0
+    for (let i = 0; i < 40 && s.combat; i++) {
+      const r = run(s, s.pc.hp < 1 ? { type: 'combat.advance' } : { type: 'combat.cover' })
+      s = r.state
+      allyShots += r.events.filter(e => e.type === 'AttackRolled' && e.attacker === ally.id).length
+      expect(r.events.some(e => e.type === 'AttackRolled' && e.attacker === ally.id && e.target === 'pc')).toBe(false)
+    }
+    expect(allyShots).toBeGreaterThan(0)
+    s = run(s, { type: 'rest', days: 3 }).state
+    expect(s.crew ?? []).toHaveLength(0)
+  })
+  it('a crew makes hard fights winnable', () => {
+    let alone = 0, crewed = 0
+    for (let seed = 1; seed <= 40; seed++) {
+      for (const withCrew of [false, true]) {
+        let s = createInitialState('c', seed)
+        s.pc.eddies = 5000
+        if (withCrew) s = run(s, { type: 'crew.hire', template: 'gang-enforcer', days: 1 }, { type: 'crew.hire', template: 'gang-enforcer', days: 1 }).state
+        s = run(s, { type: 'npc.spawn', template: 'gang-lieutenant', count: 1 }, { type: 'npc.spawn', template: 'street-punk', count: 2 }, { type: 'combat.start' }).state
+        let won = false
+        for (let i = 0; i < 80 && s.combat; i++) {
+          let r
+          try { r = run(s, s.pc.hp < 1 ? { type: 'combat.advance' } : { type: 'combat.attack' }) } catch { r = run(s, { type: 'combat.advance' }) }
+          s = r.state
+          if (r.events.some(e => e.type === 'CombatEnded' && e.outcome !== 'defeat')) won = true
+        }
+        if (won) { if (withCrew) crewed++; else alone++ }
+      }
+    }
+    expect(crewed).toBeGreaterThan(alone)
+  })
+  it('only friends join for free', () => {
+    let { state: s } = run(createInitialState('c', 1), { type: 'npc.add', name: 'Rosa', attitude: 'neutral' })
+    expect(() => run(s, { type: 'crew.recruit', id: s.npcs[0]!.id })).toThrow(/friendly/)
+    s = run(s, { type: 'npc.update', id: s.npcs[0]!.id, attitude: 'friendly' }, { type: 'crew.recruit', id: s.npcs[0]!.id }).state
+    expect(s.crew).toHaveLength(1)
+  })
+})

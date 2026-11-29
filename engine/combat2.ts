@@ -64,7 +64,7 @@ function bandTo(ctx: CombatCtx, c: Combatant): RangeBand {
   if (m && a && b) { const d = distance(a, b); return d <= 1 ? 'melee' : d <= 3 ? 'close' : d <= 6 ? 'medium' : 'far' }
   return c.band
 }
-const foes = (ctx: CombatCtx) => ctx.s.combat!.order.filter(c => c.id !== 'pc' && ctx.s.npcs.find(n => n.id === c.id)?.status === 'active')
+const foes = (ctx: CombatCtx) => ctx.s.combat!.order.filter(c => c.id !== 'pc' && ctx.s.npcs.find(n => n.id === c.id && !n.ally)?.status === 'active')
 const npc = (ctx: CombatCtx, id: string) => ctx.s.npcs.find(n => n.id === id)!
 function pcBase(ctx: CombatCtx, skill: string) {
   const k = ctx.s.pc.skills.find(x => x.name.toLowerCase() === skill.toLowerCase())

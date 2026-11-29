@@ -116,7 +116,7 @@ const tokens = computed<Token[]>(() => {
     const cover = pc && inCover(m, pc, p) ? ', in cover' : ''
     return {
       id, ...p, label: initials(n?.name ?? '?'),
-      cls: [n?.hostile ? 'hostile' : props.state.stealth?.guardIds.includes(id) ? 'guard' : 'friendly', status, n?.tier ?? ''].join(' '),
+      cls: [n?.hostile ? 'hostile' : n?.ally ? 'ally' : props.state.stealth?.guardIds.includes(id) ? 'guard' : 'friendly', status, n?.tier ?? ''].join(' '),
       title: `${n?.name ?? id}${n?.maxHp ? ` · ${n.hp}/${n.maxHp} HP` : ''} · ${d * METERS_PER_CELL} m${sight}${cover}${status !== 'active' ? ` · ${status}` : ''}`,
     }
   })
@@ -214,6 +214,7 @@ function clickCell(x: number, y: number, ev?: MouseEvent) {
       <span v-if="sneaking"><i class="objstar">★</i>objective</span>
       <span><i class="tk pc">N</i>you</span>
       <span><i class="tk hostile">E</i>hostile</span>
+      <span v-if="state.crew?.length"><i class="tk ally">C</i>crew</span>
       <span><i class="tk friendly">P</i>other</span>
     </div>
     <div v-if="map && !collapsed" class="dim small hint">
@@ -266,6 +267,7 @@ function clickCell(x: number, y: number, ev?: MouseEvent) {
 .token { z-index: 2; display: grid; place-items: center; border-radius: 50%; font-size: 10px; font-weight: 700; margin: 2px; cursor: pointer; user-select: none; }
 .token.pc { background: var(--neon); color: #000; box-shadow: 0 0 6px var(--neon); }
 .token.hostile { background: var(--red); color: #fff; }
+.token.ally { background: var(--green); color: #000; }
 .token.friendly { background: var(--cyan); color: #000; }
 .token.guard { background: #ff9f1c; color: #000; box-shadow: 0 0 0 2px #ff9f1c55; }
 .token.boss, .token.miniboss { box-shadow: 0 0 0 2px #fff; }
@@ -284,7 +286,7 @@ function clickCell(x: number, y: number, ev?: MouseEvent) {
 .sw.reach { background: #2e3a1a; outline: 1px solid #f3e60088; }
 .tk { display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; font-size: 8px; font-style: normal; font-weight: 700; }
 .tk.pc { background: var(--neon); color: #000; }
-.tk.guard { background: #ff9f1c; color: #000; } .tk.hostile { background: var(--red); color: #fff; } .tk.friendly { background: var(--cyan); color: #000; }
+.tk.guard { background: #ff9f1c; color: #000; } .tk.hostile { background: var(--red); color: #fff; } .tk.friendly { background: var(--cyan); color: #000; } .tk.ally { background: var(--green); color: #000; }
 .hint { margin-top: -2px; }
 .mini { padding: 1px 8px; font-size: 12px; }
 .maptoggle { display: flex; align-items: center; gap: 6px; border: 0; background: none; padding: 0; color: inherit; }

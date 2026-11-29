@@ -17,6 +17,8 @@ export function describeEvent(e: GameEvent, s?: GameState): string {
     case 'SceneClosed': return `Scene ${e.no} closed. Chaos ${e.chaosDelta >= 0 ? '+' : ''}${e.chaosDelta} → ${e.chaos}.`
     case 'ChaosChanged': return `Chaos ${e.from} → ${e.to}.`
     case 'ThreadAdded': return `New thread: ${e.title}`
+    case 'CrewJoined': return `${e.name} is with you${e.until ? ` until ${e.until}` : ''}${e.fee ? ` (${e.fee}eb paid)` : ''}.`
+    case 'CrewLeft': return `${e.name} leaves the crew (${e.reason}).`
     case 'Reloaded': return `Reloaded the ${e.weapon} (${e.ammo}${e.ap ? ': armor-piercing' : ''}).`
     case 'OutOfAmmo': return `Click. The ${e.weapon} is empty.`
     case 'Autofire': return `Autofire with the ${e.weapon} at ${e.targetName}: ${e.total} vs DV ${e.dv}, ${e.hit ? `hit ×${e.multiplier}` : 'miss'}.`

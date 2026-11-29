@@ -302,8 +302,53 @@ export function advance(ctx: CombatCtx) {
   }
 }
 
+/** Enemies split their attention: the player twice as likely as each ally they can actually hit. */
+function enemyTarget(ctx: CombatCtx, attackerId: string, weapon: Weapon): string {
+  const m = mapOf(ctx)
+  const me = m?.tokens[attackerId]
+  const allies = ctx.s.combat!.order.filter(c => c.id !== 'pc' && npcById(ctx, c.id)?.ally && npcById(ctx, c.id)?.status === 'active').filter((c) => {
+    if (!m || !me || !m.tokens[c.id]) return !isMelee(weapon) || c.band === 'melee'
+    return isMelee(weapon) ? distance(me, m.tokens[c.id]!) <= 1 : hasLineOfSight(m, me, m.tokens[c.id]!)
+  })
+  if (!allies.length) return 'pc'
+  const roll = ctx.rng.die(allies.length + 2)
+  return roll <= 2 ? 'pc' : allies[roll - 3]!.id
+}
+
+/** A crew member's turn: go for the nearest enemy with whatever hurts it most. */
+function allyTurn(ctx: CombatCtx, c: Combatant) {
+  const ally = npcById(ctx, c.id)!
+  const t = tpl(ctx, ally)
+  const weapons = (t?.weapons ?? [{ name: 'Fists', skill: 'Brawling', damage: '1d6', rof: 2 }]) as Weapon[]
+  const m = mapOf(ctx)
+  const foesNow = ctx.s.combat!.order.filter(o => o.id !== 'pc' && !npcById(ctx, o.id)?.ally && npcById(ctx, o.id)?.status === 'active')
+  if (!foesNow.length) return
+  const dist = (o: Combatant) => (m?.tokens[o.id] && m.tokens[ally.id] ? distance(m.tokens[ally.id]!, m.tokens[o.id]!) : RANGE_BANDS.indexOf(o.band) * 3)
+  const target = [...foesNow].sort((a, b) => dist(a) - dist(b))[0]!
+  const foe = npcById(ctx, target.id)!
+  if (m && m.tokens[ally.id] && m.tokens[foe.id]) {
+    const me = () => m.tokens[ally.id]!
+    const there = m.tokens[foe.id]!
+    const ranged = weapons.filter(w => !isMelee(w))
+    if ((!ranged.length && distance(me(), there) > 1) || !hasLineOfSight(m, me(), there)) {
+      const from = { ...me() }
+      moved(ctx, ally.id, from, stepToward(m, ally.id, there, moveCells(npcStat(ctx, ally, 'MOVE'))))
+      syncFromMap(ctx)
+    }
+    const adjacent = distance(me(), there) <= 1
+    const w = bestWeapon(weapons, adjacent, foe.armor?.body ?? 0)
+    if (!w || (isMelee(w) ? !adjacent : !hasLineOfSight(m, me(), there))) return
+    volley(ctx, { id: ally.id, name: ally.name, base: npcSkillBase(ctx, ally, w.skill, isMelee(w) ? 'DEX' : 'REF'), penalty: wounded(ally.hp ?? 1, ally.maxHp ?? 1) ? WOUNDED_PENALTY : 0 }, foe.id, w, 'body')
+    return
+  }
+  const w = bestWeapon(weapons, target.band === 'melee', foe.armor?.body ?? 0)
+  if (!w) return
+  volley(ctx, { id: ally.id, name: ally.name, base: npcSkillBase(ctx, ally, w.skill, isMelee(w) ? 'DEX' : 'REF'), penalty: 0 }, foe.id, w, 'body')
+}
+
 function npcTurn(ctx: CombatCtx, c: Combatant) {
   const npc = npcById(ctx, c.id)!
+  if (npc.ally) return allyTurn(ctx, c)
   const t = tpl(ctx, npc)
   const behavior = new Set(t?.behavior ?? [])
   const hp = npc.hp ?? 1
@@ -366,7 +411,7 @@ function npcTurn(ctx: CombatCtx, c: Combatant) {
     const weapon = bestWeapon(weapons, adjacent(), ctx.s.pc.armor.body)!
     if (isMelee(weapon) ? !adjacent() : !sees()) return
     const base = npcSkillBase(ctx, npc, weapon.skill, isMelee(weapon) ? 'DEX' : 'REF')
-    volley(ctx, { id: npc.id, name: npc.name, base, penalty: wounded(hp, max) ? WOUNDED_PENALTY : 0 }, 'pc', weapon, 'body')
+    volley(ctx, { id: npc.id, name: npc.name, base, penalty: wounded(hp, max) ? WOUNDED_PENALTY : 0 }, enemyTarget(ctx, npc.id, weapon), weapon, 'body')
     return
   }
   if (behavior.has('uses_cover') && !c.cover && c.band !== 'melee' && !wantsMelee) {
@@ -384,7 +429,7 @@ function npcTurn(ctx: CombatCtx, c: Combatant) {
   const weapon = bestWeapon(weapons, c.band === 'melee', ctx.s.pc.armor.body)!
   if (isMelee(weapon) && c.band !== 'melee') return
   const base = npcSkillBase(ctx, npc, weapon.skill, isMelee(weapon) ? 'DEX' : 'REF')
-  volley(ctx, { id: npc.id, name: npc.name, base, penalty: wounded(hp, max) ? WOUNDED_PENALTY : 0 }, 'pc', weapon, 'body')
+  volley(ctx, { id: npc.id, name: npc.name, base, penalty: wounded(hp, max) ? WOUNDED_PENALTY : 0 }, enemyTarget(ctx, npc.id, weapon), weapon, 'body')
 }
 
 /**
@@ -419,7 +464,8 @@ function spendRound(ctx: CombatCtx, attackerId: string, weapon: Weapon) {
 export function startCombat(ctx: CombatCtx, npcIds?: string[]) {
   if (ctx.s.combat) throw new CombatError('A fight is already in progress')
   const foes = (npcIds?.length ? npcIds.map(id => npcById(ctx, id)).filter((n): n is Npc => !!n) : activeHostiles(ctx))
-    .filter(n => n.status === 'active')
+    .filter(n => n.status === 'active' && !n.ally)
+  const crew = ctx.s.npcs.filter(n => n.ally && n.status === 'active' && (ctx.s.crew ?? []).some(c => c.npcId === n.id))
   if (!foes.length) throw new CombatError('No active hostiles to fight')
   foes.forEach((n) => {
     n.hostile = true
@@ -434,6 +480,11 @@ export function startCombat(ctx: CombatCtx, npcIds?: string[]) {
     ...foes.map((n) => {
       const r = rollD10Exploding(ctx.rng)
       return { id: n.id, initiative: npcStat(ctx, n, 'REF') + r.total, band: bandFor(ctx.rng.die(6)), cover: false, roll: r.total }
+    }),
+    ...crew.map((n) => {
+      if (n.maxHp === undefined) { n.hp = n.maxHp = CIVILIAN_HP; n.armor ??= { head: 0, body: 0 } }
+      const r = rollD10Exploding(ctx.rng)
+      return { id: n.id, initiative: npcStat(ctx, n, 'REF') + r.total, band: 'close' as RangeBand, cover: false, roll: r.total }
     }),
   ]
   order.sort((a, b) => b.initiative - a.initiative || (a.id === 'pc' ? -1 : 1))
@@ -461,7 +512,7 @@ export function requirePcTurn(ctx: CombatCtx) {
 export function pcAttack(ctx: CombatCtx, targetId: string | undefined, weaponName: string | undefined, aim: 'body' | 'head') {
   requirePcTurn(ctx)
   const pc = ctx.s.pc
-  const targets = ctx.s.combat!.order.filter(c => c.id !== 'pc' && !isOut(ctx, c.id))
+  const targets = ctx.s.combat!.order.filter(c => c.id !== 'pc' && !isOut(ctx, c.id) && !npcById(ctx, c.id)?.ally)
   const m = mapOf(ctx)
   const dist = (c: Combatant) => (m?.tokens[c.id] && m.tokens.pc ? distance(m.tokens.pc, m.tokens[c.id]!) : RANGE_BANDS.indexOf(c.band) * 6)
   const target = targetId ? targets.find(c => c.id === targetId) : [...targets].sort((a, b) => dist(a) - dist(b))[0]
