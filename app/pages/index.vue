@@ -2,6 +2,7 @@
 import type { Action } from '~~/engine/dispatch'
 import type { GameEvent, GameState } from '~~/engine/types'
 import type { ContentSummary } from '~/components/CompendiumPanel.vue'
+import { shopAccess } from '~~/engine/economy'
 
 interface LogEntry { turn: number, sceneNo: number | null, action: { type: string }, events: GameEvent[], narration: string[] }
 
@@ -36,6 +37,33 @@ const building = ref('')
 const reveal = ref<{ id: string, name: string, pitch: string, premise: string, opening: string, threads: string[], people: string[] } | null>(null)
 const worldRef = ref<{ load: () => Promise<void> } | null>(null)
 const here = computed(() => state.value?.locations?.find(l => l.id === state.value?.locationId) ?? null)
+
+/** What situation are we in? Drives the header badge and a slight colour tint over the whole page. */
+const mode = computed(() => {
+  const s = state.value
+  if (!s) return { id: 'none', label: '', detail: '' }
+  if (s.pc.hp < 1 && (s.pc.deathSaves ?? 0) >= 0) return { id: 'dying', label: '☠ DYING', detail: 'stabilize or flatline' }
+  if (s.combat) {
+    const cur = s.combat.order[s.combat.turn]
+    return { id: 'combat', label: '⚔ COMBAT', detail: `round ${s.combat.round}${cur?.id === 'pc' ? ' · your turn' : ''}` }
+  }
+  if (s.stealth?.status === 'active') {
+    const a = s.stealth.alert
+    const level = a >= 4 ? 'alarmed' : a >= 2 ? 'suspicious' : 'calm'
+    return { id: `stealth-${level}`, label: '🕶 STEALTH', detail: `${level} · alert ${a}/6` }
+  }
+  if (here.value?.safe) return { id: 'safehouse', label: '⌂ SAFEHOUSE', detail: here.value.name }
+  return { id: 'explore', label: '', detail: here.value?.name ?? '' }
+})
+const shop = computed(() => (state.value ? shopAccess(state.value) : { general: false, ripperdoc: false }))
+async function setVendor(v: 'general' | 'ripperdoc' | 'both' | null) {
+  if (!here.value) return
+  await act({ type: 'location.vendor', id: here.value.id, vendor: v })
+}
+async function toggleSafehouse() {
+  if (!here.value) return
+  await act({ type: 'location.safe', id: here.value.id, safe: !here.value.safe })
+}
 const session = ref<{ no: number, title: string, startedTurn: number } | null>(null)
 const memory = ref<{ story: string, previously: string }>({ story: '', previously: '' })
 const memoryBusy = ref('')
@@ -308,7 +336,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="app">
+  <div class="app" :class="`mode-${mode.id}`">
     <header class="top">
       <h1><span class="neon">NIGHT CITY</span> SOLO</h1>
       <div class="row">
@@ -324,7 +352,8 @@ onMounted(async () => {
         <button :class="{ on: view === 'world' }" @click="view = 'world'">World</button>
         <button :class="{ on: view === 'journal' }" @click="view = 'journal'">Journal</button>
       </div>
-      <NuxtLink to="/maps" class="maplab" title="the GM invents a random scene and draws it">map lab</NuxtLink>
+      <div v-if="mode.label" class="modebadge" :title="mode.detail">{{ mode.label }} <span>{{ mode.detail }}</span></div>
+      <AppNav />
       <div class="status" :class="health?.ollama.ok ? 'ok' : 'bad'" :title="health?.ollama.error ?? health?.ollama.url">
         ● {{ health?.ollama.model ?? 'ollama' }}
       </div>
@@ -401,12 +430,19 @@ onMounted(async () => {
             <div class="scenebox">
               <div><b>{{ state.scene.title }}</b></div>
               <div v-if="state.scene.intent" class="dim small">goal: {{ state.scene.intent }}</div>
-              <div v-if="here" class="small">📍 {{ here.name }} <span class="dim">{{ here.district }}</span></div>
+              <div v-if="here" class="small">📍 {{ here.name }} <span class="dim">{{ here.district }}</span><span v-if="here.safe" class="safetag"> ⌂ safehouse</span></div>
               <div class="small warnline">⚠ {{ state.scene.complication }}</div>
               <div v-if="state.scene.altered" class="small neon">↯ {{ state.scene.altered }}</div>
             </div>
             <div class="row">
               <button v-if="!state.combat && state.stealth?.status !== 'active'" class="mini" :disabled="busy || thinking || !!memoryBusy" title="the GM plans a stealth infiltration of this place" @click="sneakIn">🕶 sneak in…</button>
+              <button v-if="here && !state.combat" class="mini" :disabled="busy || thinking" :title="here.safe ? 'this place is no longer safe' : 'a place where you can lie low, rest and plan'" @click="toggleSafehouse">{{ here.safe ? 'unmark safehouse' : '⌂ mark as safehouse' }}</button>
+              <select v-if="here && !state.combat" class="mini vendorsel" :value="here.vendor ?? ''" :disabled="busy || thinking" title="who sells things here" @change="setVendor((($event.target as HTMLSelectElement).value || null) as any)">
+                <option value="">🛒 no vendor</option>
+                <option value="general">🛒 gear for sale</option>
+                <option value="ripperdoc">🛒 ripperdoc</option>
+                <option value="both">🛒 gear + ripperdoc</option>
+              </select>
             </div>
             <details class="closer">
               <summary class="small dim">close scene…</summary>
@@ -535,10 +571,7 @@ onMounted(async () => {
             </div>
           </details>
         </CollapsiblePanel>
-        <CollapsiblePanel id="compendium" title="Compendium" :open="false" class="compwrap">
-          <template #summary><span class="dim small sumtext">tables · enemies · shop</span></template>
-          <CompendiumPanel :content="content" :busy="busy" :eddies="state.pc.eddies" :in-combat="!!state.combat" @act="act($event, false)" @reload="loadContent(true)" />
-        </CollapsiblePanel>
+        <ShopPanel v-if="shop.general || shop.ripperdoc" :state="state" :items="content?.items ?? []" :access="shop" :busy="busy || thinking" @act="act($event, false)" />
       </section>
     </main>
 
@@ -603,6 +636,21 @@ onMounted(async () => {
 .hp .bar { position: absolute; inset: 0 auto 0 0; background: #6b1f2e; border-radius: 3px; }
 .hp span { position: relative; padding-left: 6px; }
 .gmnote { padding: 4px 2px; }
+/* ---- modes: a badge, a coloured header line and a faint wash of colour ---- */
+.app { --mode: transparent; background: radial-gradient(ellipse 90% 60% at 50% -10%, color-mix(in srgb, var(--mode) 9%, transparent), transparent 70%), var(--bg); transition: background .6s; }
+.app .top { border-bottom: 2px solid color-mix(in srgb, var(--mode) 70%, var(--line)); transition: border-color .6s; }
+.app.mode-combat { --mode: var(--red); }
+.app.mode-dying { --mode: var(--red); animation: dying 1.8s ease-in-out infinite; }
+.app.mode-stealth-calm { --mode: #6f7cff; }
+.app.mode-stealth-suspicious { --mode: var(--amber); }
+.app.mode-stealth-alarmed { --mode: #ff6a3d; }
+.app.mode-safehouse { --mode: var(--green); }
+.app:not(.mode-explore):not(.mode-none) :deep(.panel) { border-color: color-mix(in srgb, var(--mode) 22%, var(--line)); }
+@keyframes dying { 50% { background-color: #1a0a0f; } }
+.modebadge { font-size: 12px; font-weight: 700; letter-spacing: .08em; padding: 3px 10px; border-radius: 4px; border: 1px solid var(--mode); color: var(--mode); background: color-mix(in srgb, var(--mode) 12%, transparent); white-space: nowrap; }
+.modebadge span { font-weight: 400; letter-spacing: 0; color: var(--text); margin-left: 4px; }
+.safetag { color: var(--green); }
+.vendorsel { padding: 1px 4px; font-size: 12px; }
 .sumtext { margin-left: 4px; text-transform: none; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
 .sline { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
 .scenebox { display: flex; flex-direction: column; gap: 2px; border-left: 2px solid var(--line); padding-left: 8px; }

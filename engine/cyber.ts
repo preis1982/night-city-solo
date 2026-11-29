@@ -4,6 +4,7 @@ import type { ContentRegistry } from './content/registry'
 import type { Item } from './content/schema'
 import type { Rng } from './rng'
 import type { GameEvent, GameState } from './types'
+import { shopAccess } from './economy'
 
 export const THERAPY_COST_PER_DAY = 200
 export const PERMANENT_LOSS_PER_IMPLANT = 2
@@ -63,6 +64,8 @@ function setHumanity(ctx: CyberCtx, next: number, reason: string) {
 export function install(ctx: CyberCtx, itemId: string) {
   const s = ctx.s
   if (s.combat) throw new CyberError("A ripperdoc doesn't operate mid-fight")
+  const access = shopAccess(s)
+  if (!access.ripperdoc) throw new CyberError(access.reason && !access.general ? access.reason : `You need a ripperdoc for that${access.place ? `: there isn't one at ${access.place}` : ''}`)
   const item = ctx.content.item(itemId)
   if (!item || item.kind !== 'cyberware' || !item.cyber) throw new CyberError(`${item?.name ?? itemId} isn't cyberware`)
   if ((s.pc.cyberware ?? []).some(c => c.itemId === itemId)) throw new CyberError(`${item.name} is already installed`)

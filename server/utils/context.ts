@@ -121,7 +121,7 @@ export function sceneSection(s: GameState): string {
   const here = loc(s, s.locationId)
   return [
     `CURRENT SCENE #${sc.no}: ${sc.title} — intent: ${sc.intent || '?'}; complication: ${sc.complication}${sc.altered ? `; altered: ${sc.altered}` : ''}`,
-    here ? `PLACE: ${here.name}${here.district ? `, ${here.district}` : ''} [id ${here.id}] — ${clip(here.description, 200)}${here.notes.length ? `\nEarlier here: ${here.notes.slice(-3).join('; ')}` : ''}` : '',
+    here ? `PLACE: ${here.name}${here.district ? `, ${here.district}` : ''}${here.safe ? ' (SAFEHOUSE: the character is safe here; a good place to rest, plan and stash gear)' : ''}${here.vendor ? ` (${here.vendor === 'ripperdoc' ? 'a ripperdoc works here' : here.vendor === 'both' ? 'gear for sale and a ripperdoc' : 'gear for sale here'})` : ''} [id ${here.id}] — ${clip(here.description, 200)}${here.notes.length ? `\nEarlier here: ${here.notes.slice(-3).join('; ')}` : ''}` : '',
     `In-game date ${s.date} | tension ${s.chaos}/9`,
   ].filter(Boolean).join('\n')
 }

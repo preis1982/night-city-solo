@@ -41,7 +41,8 @@ const onDraw = (mode: string) => (mode === 'reseed' ? reshuffle() : generate())
 <template>
   <div class="lab">
     <header class="top">
-      <h1><NuxtLink to="/" class="home"><span class="neon">NIGHT CITY</span> SOLO</NuxtLink> · map lab</h1>
+      <h1><span class="neon">NIGHT CITY</span> SOLO · map lab</h1>
+      <AppNav />
       <div class="row">
         <input v-model="hint" placeholder="optional hint: 'rooftop deal gone wrong', 'ripperdoc clinic raid'…" style="width: min(420px, 50vw)" @keyup.enter="generate">
         <button class="primary" :disabled="busy" @click="generate">{{ busy ? 'the GM is inventing…' : 'Generate' }}</button>

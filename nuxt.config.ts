@@ -12,6 +12,8 @@ export default defineNuxtConfig({
     migrationsDir: './server/db/migrations',
     contentDir: './content',
   },
+  // the reference page moved; keep old links working
+  routeRules: { '/tables': { redirect: '/compendium' } },
   nitro: {
     // native module: keep it external so the real .node binary is shipped in .output
     externals: { external: ['better-sqlite3'] },

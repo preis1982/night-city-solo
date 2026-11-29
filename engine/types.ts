@@ -58,6 +58,10 @@ export interface Location {
   description: string
   visited: boolean
   notes: string[]
+  /** a safehouse: somewhere the character can lie low (shown as a mode in the UI, told to the GM) */
+  safe?: boolean
+  /** who sells here: gear/ammo/consumables, cyberware installs, or both */
+  vendor?: 'general' | 'ripperdoc' | 'both'
   /** how the GM described this place for the map builder (kept so we can rebuild with a new seed) */
   mapSpec?: import('./mapbuild').LayoutSpec
   /** the saved layout: walls and props, reused on every visit */
@@ -299,6 +303,8 @@ export type GameEvent =
   | { type: 'LocationEntered', id: string, name: string, firstVisit: boolean }
   | { type: 'LocationAdded', id: string, name: string }
   | { type: 'LocationNoted', id: string, name: string, note: string }
+  | { type: 'SafehouseSet', id: string, name: string, safe: boolean }
+  | { type: 'VendorSet', id: string, name: string, vendor: 'general' | 'ripperdoc' | 'both' | null }
   | { type: 'NpcMet', id: string, name: string }
   | { type: 'NpcUpdated', id: string, name: string, changes: string[] }
   | { type: 'FactionUpdated', id: string, name: string, changes: string[] }

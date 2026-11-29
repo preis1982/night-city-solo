@@ -72,7 +72,9 @@ export function describeEvent(e: GameEvent, s?: GameState): string {
     case 'WorldCreated': return `World created: ${e.factions} factions, ${e.npcs} people, ${e.locations} places, ${e.threads} threads.`
     case 'LocationEntered': return `${e.firstVisit ? 'Arrived for the first time at' : 'Back at'} ${e.name}`
     case 'LocationAdded': return `New place: ${e.name}`
-    case 'LocationNoted': return `${e.name}: ${e.note}`
+    case 'VendorSet': return e.vendor ? `${e.name}: ${e.vendor === 'ripperdoc' ? 'a ripperdoc works here' : e.vendor === 'both' ? 'gear and a ripperdoc here' : 'you can buy gear here'}.` : `${e.name}: nobody sells anything here.`
+        case 'SafehouseSet': return e.safe ? `${e.name} is now a safehouse.` : `${e.name} is no longer safe.`
+        case 'LocationNoted': return `${e.name}: ${e.note}`
     case 'NpcMet': return `Met ${e.name}`
     case 'NpcUpdated': return `${e.name}: ${e.changes.join('; ')}`
     case 'FactionUpdated': return `${e.name}: ${e.changes.join('; ')}`

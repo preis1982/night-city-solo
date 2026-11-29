@@ -14,6 +14,25 @@ export const DEFAULT_LIFESTYLE = { name: 'Cube hotel', rent: 500 }
 
 export class EconomyError extends Error {}
 
+/**
+ * Where can the character buy things right now? Not mid-fight, not while sneaking.
+ * If the campaign tracks places, the current place needs the right vendor; campaigns without places can shop anywhere.
+ */
+export function shopAccess(s: GameState): { general: boolean, ripperdoc: boolean, reason?: string, place?: string } {
+  if (s.combat) return { general: false, ripperdoc: false, reason: 'No shopping in the middle of a fight' }
+  if (s.stealth?.status === 'active') return { general: false, ripperdoc: false, reason: "You're sneaking: no shopping now" }
+  if (!s.locationId) return { general: true, ripperdoc: true }
+  const here = s.locations.find(l => l.id === s.locationId)
+  const v = here?.vendor
+  return {
+    general: v === 'general' || v === 'both',
+    ripperdoc: v === 'ripperdoc' || v === 'both',
+    place: here?.name,
+    reason: v ? undefined : `Nobody sells anything at ${here?.name ?? 'this place'}: find a shop, a market or a ripperdoc`,
+  }
+}
+
+
 export interface EconCtx {
   s: GameState
   rng: Rng
@@ -60,10 +79,13 @@ function def(ctx: EconCtx, inv: InventoryItem): Item | undefined {
 }
 
 export function buy(ctx: EconCtx, itemId: string, qty: number) {
-  if (ctx.s.combat) throw new EconomyError('No shopping in the middle of a fight')
   const item = ctx.content.item(itemId)
   if (!item) throw new EconomyError(`Unknown item ${itemId}`)
   if (item.kind === 'cyberware') throw new EconomyError(`${item.name} has to be installed by a ripperdoc`)
+  const access = shopAccess(ctx.s)
+  // a ripperdoc also sells medical consumables
+  const ok = access.general || (access.ripperdoc && item.kind === 'consumable')
+  if (!ok) throw new EconomyError(access.reason ?? `Nobody here sells ${item.name}`)
   const cost = Math.round(item.price * qty * (1 - fixerDiscount(ctx.s)))
   if ((ctx.s.pc.eddies ?? 0) < cost) throw new EconomyError(`Not enough eddies: ${item.name} ×${qty} costs ${cost}eb, you have ${ctx.s.pc.eddies ?? 0}eb`)
   changeMoney(ctx, -cost, `bought ${item.name}${qty > 1 ? ` ×${qty}` : ''}`)
@@ -71,7 +93,8 @@ export function buy(ctx: EconCtx, itemId: string, qty: number) {
 }
 
 export function sell(ctx: EconCtx, invId: string, qty: number) {
-  if (ctx.s.combat) throw new EconomyError('No selling in the middle of a fight')
+  const access = shopAccess(ctx.s)
+  if (!access.general && !access.ripperdoc) throw new EconomyError(access.reason ?? 'Nobody here buys anything')
   const inv = (ctx.s.pc.inventory ?? []).find(i => i.id === invId)
   if (!inv) throw new EconomyError(`No item ${invId}`)
   if (inv.equipped) throw new EconomyError(`Take off the ${inv.name} first`)

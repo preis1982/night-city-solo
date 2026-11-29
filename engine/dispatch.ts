@@ -134,6 +134,8 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('location.add'), name: z.string().min(1).max(80), district: z.string().max(60).default(''), description: z.string().max(400).default(''), enter: z.boolean().default(false) }),
   z.object({ type: z.literal('location.enter'), id: z.string() }),
   z.object({ type: z.literal('location.note'), id: z.string(), note: z.string().min(1).max(500) }),
+  z.object({ type: z.literal('location.safe'), id: z.string(), safe: z.boolean() }),
+  z.object({ type: z.literal('location.vendor'), id: z.string(), vendor: z.enum(['general', 'ripperdoc', 'both']).nullable() }),
   z.object({
     type: z.literal('npc.update'), id: z.string(), attitude: z.enum(ATTITUDES as [Attitude, ...Attitude[]]).optional(),
     locationId: z.string().optional(), factionId: z.string().optional(), known: z.boolean().optional(),
@@ -587,6 +589,20 @@ const handlers: Handlers = {
     if (moved) mapForArrival(ctx, a.id)
   },
 
+  'location.safe': (ctx, a) => {
+    const l = findLocation(ctx.s, a.id)
+    if (!l) throw new ActionError(`No location ${a.id}`)
+    l.safe = a.safe
+    ctx.events.push({ type: 'SafehouseSet', id: l.id, name: l.name, safe: a.safe })
+  },
+
+  'location.vendor': (ctx, a) => {
+    const l = findLocation(ctx.s, a.id)
+    if (!l) throw new ActionError(`No location ${a.id}`)
+    l.vendor = a.vendor ?? undefined
+    ctx.events.push({ type: 'VendorSet', id: l.id, name: l.name, vendor: a.vendor })
+  },
+
   'location.note': (ctx, a) => {
     const l = findLocation(ctx.s, a.id)
     if (!l) throw new ActionError(`No location ${a.id}`)
@@ -915,7 +931,15 @@ const handlers: Handlers = {
     if (!ctx.s.scene) throw new ActionError('Open a scene first')
     const { map, layout, notes } = buildLayout(a.spec, ctx.rng)
     const place = findLocation(ctx.s, ctx.s.scene.locationId ?? ctx.s.locationId ?? '')
-    if (place) { place.mapSpec = a.spec; place.mapLayout = layout }
+    if (place) {
+      place.mapSpec = a.spec
+      place.mapLayout = layout
+      // places that obviously sell things get a vendor (only if nobody set one by hand)
+      if (place.vendor === undefined) {
+        if (['shop', 'market', 'bar', 'club'].includes(a.spec.archetype)) place.vendor = 'general'
+        else if (a.spec.archetype === 'clinic') place.vendor = 'ripperdoc'
+      }
+    }
     installMap(ctx, map, 'built', place?.name, notes)
   },
 

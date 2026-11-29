@@ -98,3 +98,31 @@ describe('economy', () => {
     expect(() => dispatch(fresh(), { type: 'rest', days: 10, clinic: true }, content)).toThrow(ActionError)
   })
 })
+
+describe('where you can shop', () => {
+  const at = (vendor?: 'general' | 'ripperdoc' | 'both') => {
+    let { state } = run(createInitialState('e', 1), { type: 'location.add', name: 'Somewhere', enter: true })
+    if (vendor) ({ state } = run(state, { type: 'location.vendor', id: state.locations[0]!.id, vendor }))
+    state.pc.eddies = 20_000
+    return state
+  }
+  it('no vendor at the current place: no buying, no selling', () => {
+    expect(() => dispatch(at(), { type: 'item.buy', itemId: 'stim', qty: 1 }, content)).toThrow(/Nobody sells/)
+    expect(() => dispatch(at(), { type: 'item.sell', invId: 'start-medkit', qty: 1 }, content)).toThrow(/Nobody sells/)
+  })
+  it('a general vendor sells gear but does not install chrome', () => {
+    expect(run(at('general'), { type: 'item.buy', itemId: 'stim', qty: 1 }).state.pc.inventory!.some(i => i.name === 'Combat Stim')).toBe(true)
+    expect(() => dispatch(at('general'), { type: 'cyber.install', itemId: 'cw-night-optics' }, content)).toThrow(/ripperdoc/)
+  })
+  it('a ripperdoc installs chrome and sells medical supplies, not guns', () => {
+    expect(run(at('ripperdoc'), { type: 'cyber.install', itemId: 'cw-night-optics' }).state.pc.cyberware).toHaveLength(1)
+    expect(run(at('ripperdoc'), { type: 'item.buy', itemId: 'med-kit', qty: 1 }).state.pc.inventory!.filter(i => i.name === 'Med Kit').length).toBe(1)
+    expect(() => dispatch(at('ripperdoc'), { type: 'item.buy', itemId: 'sidearm-heavy', qty: 1 }, content)).toThrow()
+  })
+  it('never while sneaking; campaigns without places shop anywhere', () => {
+    const s = at('both')
+    s.stealth = { objective: 'x', security: 'lax', stages: [{ title: 'a', description: '' }, { title: 'b', description: '' }], guards: 0, cameras: false, guardTemplate: 'corp-security', stage: 0, alert: 0, camerasDown: true, status: 'active', guardIds: [], attempts: 0 }
+    expect(() => dispatch(s, { type: 'item.buy', itemId: 'stim', qty: 1 }, content)).toThrow(/sneaking/)
+    expect(() => run(createInitialState('e', 1), { type: 'item.buy', itemId: 'stim', qty: 1 })).not.toThrow()
+  })
+})

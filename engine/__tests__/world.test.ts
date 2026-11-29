@@ -128,3 +128,14 @@ describe('oracle presence guard', () => {
     expect(deniedPresence([ask('Does Vex trust me?', 'no')], npcs).size).toBe(0)
   })
 })
+
+describe('safehouses', () => {
+  it('a place can be marked safe and unmarked', () => {
+    let { state, events } = run(createInitialState('w', 1), { type: 'location.add', name: 'My cube', enter: true })
+    ;({ state, events } = run(state, { type: 'location.safe', id: state.locations[0]!.id, safe: true }))
+    expect(state.locations[0]!.safe).toBe(true)
+    expect(events.some(e => e.type === 'SafehouseSet' && e.safe)).toBe(true)
+    ;({ state } = run(state, { type: 'location.safe', id: state.locations[0]!.id, safe: false }))
+    expect(state.locations[0]!.safe).toBe(false)
+  })
+})
