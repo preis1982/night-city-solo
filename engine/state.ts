@@ -1,4 +1,5 @@
 import { createRng } from './rng'
+import { hpFromStats, humanityFromStats } from './rules'
 import { newShuffledDeck } from './solo/deck'
 import type { GameState, PlayerCharacter } from './types'
 
@@ -52,7 +53,7 @@ export function migrateState(s: GameState): GameState {
   s.pc.luck ??= s.pc.stats.LUCK
   s.pc.luckPrepared ??= 0
   s.pc.ip ??= 0
-  s.pc.humanity ??= s.pc.stats.EMP * 10
+  s.pc.humanity ??= humanityFromStats(s.pc.stats)
   s.pc.cyberware ??= []
   s.stealth ??= null
   for (const f of s.factions) f.clock ??= { filled: 1, size: 6, moves: 0 }
@@ -60,14 +61,15 @@ export function migrateState(s: GameState): GameState {
 }
 
 /** RED-style HP: 10 + 5 × ceil((BODY + WILL) / 2) */
-export const hpFor = (body: number, will: number) => 10 + 5 * Math.ceil((body + will) / 2)
+/** HP from the rules' formula (house: 10 + 5 × ceil((BODY + WILL) / 2)). Other stats default to 5 if the formula uses them. */
+export const hpFor = (body: number, will: number, stats?: Record<string, number>) => hpFromStats({ INT: 5, REF: 5, DEX: 5, TECH: 5, COOL: 5, LUCK: 5, MOVE: 5, EMP: 5, ...stats, BODY: body, WILL: will } as never)
 
 /** An original starter character so checks work out of the box. Edit it in the Character panel. */
 export function defaultPc(): PlayerCharacter {
   const stats = { INT: 6, REF: 7, DEX: 6, TECH: 5, COOL: 6, WILL: 5, LUCK: 5, MOVE: 6, BODY: 6, EMP: 5 }
-  const hp = hpFor(stats.BODY, stats.WILL)
+  const hp = hpFor(stats.BODY, stats.WILL, stats)
   return {
-    name: 'Nyx', role: 'Solo', roleId: 'solo', roleRank: 4, luck: stats.LUCK, luckPrepared: 0, ip: 0, humanity: stats.EMP * 10, cyberware: [], stats, hp, maxHp: hp, armor: { head: 11, body: 11 }, armorMax: { head: 11, body: 11 }, injuries: [], notes: '',
+    name: 'Nyx', role: 'Solo', roleId: 'solo', roleRank: 4, luck: stats.LUCK, luckPrepared: 0, ip: 0, humanity: humanityFromStats(stats), cyberware: [], stats, hp, maxHp: hp, armor: { head: 11, body: 11 }, armorMax: { head: 11, body: 11 }, injuries: [], notes: '',
     eddies: 500, lifestyle: { name: 'Cube hotel', rent: 500 },
     inventory: [
       { id: 'start-medkit', itemId: 'med-kit', name: 'Med Kit', kind: 'consumable', qty: 1, equipped: false },

@@ -3,10 +3,12 @@ import type { Rng } from './rng'
 import type { GameEvent, GameState, Thread } from './types'
 import { DIFFICULTY_DV, type Difficulty } from './types'
 import { addHeat, COPS } from './heat'
+import { onRules } from './rules'
 
 export const PHASES = ['morning', 'day', 'evening', 'night'] as const
 export type Phase = typeof PHASES[number]
-export const CAB_FARE = 25
+export let CAB_FARE = 25
+onRules((r) => { CAB_FARE = r.economy.cabFare })
 export const NIGHT_STEALTH_BONUS = 2
 
 export const phaseOf = (s: GameState): Phase => s.time ?? 'day'

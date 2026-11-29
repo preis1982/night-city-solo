@@ -4,18 +4,23 @@ import { z } from 'zod'
 import type { ContentRegistry } from './content/registry'
 import { ROLES } from './roles'
 import { COMMON_SKILLS, statForSkill } from './skills'
-import { hpFor } from './state'
+import { formula, hpFromStats, humanityFromStats, onRules, R, skillDef } from './rules'
 import { STATS, type InventoryItem, type PlayerCharacter, type Stat, type Weapon } from './types'
 
-export const STAT_POINTS = 60
-export const STAT_MIN = 2
-export const STAT_MAX = 8
-export const SKILL_POINTS = 50
-export const SKILL_MAX = 6
+export let STAT_POINTS = 60
+export let STAT_MIN = 2
+export let STAT_MAX = 8
+export let SKILL_POINTS = 50
+export let SKILL_MAX = 6
 /** everyone knows these a little (level 2 for free) */
-export const BASIC_SKILLS = ['Athletics', 'Brawling', 'Concentration', 'Conversation', 'Evasion', 'First Aid', 'Human Perception', 'Local Expert', 'Perception', 'Persuasion', 'Stealth']
-export const BASIC_LEVEL = 2
-export const STARTING_EDDIES = 500
+export let BASIC_SKILLS: string[] = ['Athletics', 'Brawling', 'Concentration', 'Conversation', 'Evasion', 'First Aid', 'Human Perception', 'Local Expert', 'Perception', 'Persuasion', 'Stealth']
+export let BASIC_LEVEL = 2
+export let STARTING_EDDIES = 500
+onRules((r) => {
+  STAT_POINTS = r.stats.creation.points; STAT_MIN = r.stats.creation.min; STAT_MAX = r.stats.creation.max
+  SKILL_POINTS = r.skills.creation.points; SKILL_MAX = r.skills.creation.max
+  BASIC_SKILLS = r.skills.basic.skills; BASIC_LEVEL = r.skills.basic.level; STARTING_EDDIES = r.economy.startingEddies
+})
 
 interface Kit { cyber?: { itemId: string, name: string }[], weapons: Weapon[], armor: { head: number, body: number }, items: { itemId: string, name: string, kind: InventoryItem['kind'], qty: number }[], eddies?: number }
 const pistol: Weapon = { name: 'Heavy Pistol', skill: 'Handgun', damage: '3d6', rof: 2, class: 'handgun' }
@@ -40,9 +45,9 @@ export const KITS: Record<string, Kit> = {
 export const CharacterInputSchema = z.object({
   name: z.string().trim().min(1).max(60),
   roleId: z.enum(ROLES.map(r => r.id) as [string, ...string[]]),
-  stats: z.object(Object.fromEntries(STATS.map(k => [k, z.number().int().min(STAT_MIN).max(STAT_MAX)])) as Record<Stat, z.ZodNumber>),
+  stats: z.object(Object.fromEntries(STATS.map(k => [k, z.number().int().min(1).max(20)])) as Record<Stat, z.ZodNumber>),
   /** skill name → level bought with points (on top of the free basics) */
-  skills: z.record(z.string().max(40), z.number().int().min(0).max(SKILL_MAX)),
+  skills: z.record(z.string().max(40), z.number().int().min(0).max(10)),
   notes: z.string().max(2000).default(''),
 })
 export type CharacterInput = z.infer<typeof CharacterInputSchema>
@@ -50,13 +55,15 @@ export type CharacterInput = z.infer<typeof CharacterInputSchema>
 /** Points spent on a skill: levels above the free basic level. Role skills cost the same; the role bonus comes on top in play. */
 export function skillCostOf(name: string, level: number) {
   const free = BASIC_SKILLS.includes(name) ? BASIC_LEVEL : 0
-  return Math.max(0, level - free)
+  return Math.max(0, level - free) * (skillDef(name)?.cost ?? 1)
 }
 
 export function validateCharacter(c: CharacterInput): string[] {
   const errs: string[] = []
   const statSum = STATS.reduce((n, k) => n + c.stats[k], 0)
   if (statSum !== STAT_POINTS) errs.push(`Stats must add up to ${STAT_POINTS} (now ${statSum})`)
+  for (const k of STATS) if (c.stats[k] < STAT_MIN || c.stats[k] > STAT_MAX) errs.push(`${k} must be ${STAT_MIN}–${STAT_MAX}`)
+  for (const [name, level] of Object.entries(c.skills)) if (level > SKILL_MAX) errs.push(`${name} can start at ${SKILL_MAX} at most`)
   let spent = 0
   for (const [name, level] of Object.entries(c.skills)) {
     if (!statForSkill(name)) errs.push(`Unknown skill ${name}`)
@@ -76,10 +83,10 @@ export function buildCharacter(c: CharacterInput, content?: ContentRegistry): Pl
     const key = Object.keys(COMMON_SKILLS).find(k => k.toLowerCase() === name.toLowerCase()) ?? name
     levels.set(key, Math.max(levels.get(key) ?? 0, level))
   }
-  const hp = hpFor(c.stats.BODY, c.stats.WILL)
+  const hp = hpFromStats(c.stats)
   let n = 0
   return {
-    name: c.name, role: role.name, roleId: role.id, roleRank: 4,
+    name: c.name, role: role.name, roleId: role.id, roleRank: R().roles.startRank,
     stats: { ...c.stats }, hp, maxHp: hp,
     skills: [...levels.entries()].filter(([, l]) => l > 0).map(([name, level]) => ({ name, stat: statForSkill(name)!, level })),
     weapons: kit.weapons.map(w => ({ ...w })),
@@ -87,7 +94,7 @@ export function buildCharacter(c: CharacterInput, content?: ContentRegistry): Pl
     injuries: [], notes: c.notes,
     eddies: kit.eddies ?? STARTING_EDDIES, lifestyle: { name: 'Cube hotel', rent: 500 },
     inventory: kit.items.filter(i => !content || content.item(i.itemId)).map(i => ({ id: `start-${++n}`, ...i, equipped: false })),
-    luck: c.stats.LUCK, luckPrepared: 0, ip: 0, rep: 0, humanity: c.stats.EMP * 10 - 2 * (kit.cyber?.length ?? 0), cyberware: (kit.cyber ?? []).map((x, i) => ({ id: `start-cw${i + 1}`, ...x })),
+    luck: Math.round(formula(R().derived.luck, { ...c.stats })), luckPrepared: 0, ip: 0, rep: 0, humanity: humanityFromStats(c.stats) - 2 * (kit.cyber?.length ?? 0), cyberware: (kit.cyber ?? []).map((x, i) => ({ id: `start-cw${i + 1}`, ...x })),
   }
 }
 

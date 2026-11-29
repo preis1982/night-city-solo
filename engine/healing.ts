@@ -1,6 +1,7 @@
 // Healing & downtime: this app's own house rules (tune the numbers here).
 
 import { drugBonus } from './economy'
+import { isSeriouslyWounded, onRules, R } from './rules'
 import { roll, rollD10Exploding } from './dice'
 import type { Rng } from './rng'
 import { statForSkill } from './skills'
@@ -10,17 +11,22 @@ import { consumeLuck, medtechHealBonus, roleSkillBonus } from './roles'
 import { cyberSkillBonus, effectiveEmp, ignoresWoundPenalty } from './cyber'
 import { DIFFICULTY_DV, type Difficulty, type GameEvent, type GameState, type Stat } from './types'
 
-export const WOUNDED_CHECK_PENALTY = 2
-export const INJURY_PENALTY = 1
-export const FIRST_AID_DV = DIFFICULTY_DV.everyday
-export const FIRST_AID_HEAL = '2d6'
-export const STABILIZE_DV = DIFFICULTY_DV.everyday
-export const SELF_TREAT_PENALTY = 2
-export const TREAT_INJURY_DV = DIFFICULTY_DV.difficult
+export let WOUNDED_CHECK_PENALTY = 2
+export let INJURY_PENALTY = 1
+export let FIRST_AID_DV: number = DIFFICULTY_DV.everyday
+export let FIRST_AID_HEAL = '2d6'
+export let STABILIZE_DV: number = DIFFICULTY_DV.everyday
+export let SELF_TREAT_PENALTY = 2
+export let TREAT_INJURY_DV: number = DIFFICULTY_DV.difficult
 /** HP regained per day of rest = BODY × this */
-export const REST_HP_PER_BODY = 1
+export let REST_HP_PER_BODY = 1
 /** treated injuries fade after this many days of rest */
-export const INJURY_CLEAR_DAYS = 3
+export let INJURY_CLEAR_DAYS = 3
+onRules((r) => {
+  const h = r.healing
+  WOUNDED_CHECK_PENALTY = h.woundedCheckPenalty; FIRST_AID_DV = h.firstAidDv; FIRST_AID_HEAL = h.firstAidHeal; STABILIZE_DV = h.stabilizeDv
+  SELF_TREAT_PENALTY = h.selfTreatPenalty; TREAT_INJURY_DV = h.treatInjuryDv; REST_HP_PER_BODY = h.restHpPerBody; INJURY_CLEAR_DAYS = h.injuryClearDays
+})
 
 export class HealError extends Error {}
 
@@ -37,9 +43,9 @@ export interface HealCtx {
 export function pcPenalty(s: GameState, content?: ContentRegistry): { penalty: number, why: string } {
   const parts: string[] = []
   let penalty = 0
-  if (s.pc.hp <= s.pc.maxHp / 2 && !ignoresWoundPenalty(s, content)) { penalty += WOUNDED_CHECK_PENALTY; parts.push('seriously wounded') }
+  if (isSeriouslyWounded(s.pc.hp, s.pc.maxHp) && !ignoresWoundPenalty(s, content)) { penalty += WOUNDED_CHECK_PENALTY; parts.push('seriously wounded') }
   const open = (s.pc.injuries ?? []).filter(i => !i.treated)
-  if (open.length) { penalty += open.length * INJURY_PENALTY; parts.push(`${open.length} untreated injur${open.length > 1 ? 'ies' : 'y'}`) }
+  if (open.length) { penalty += open.reduce((n, i) => n + (R().combat.critInjuries.find(c => c.name === i.name)?.penalty ?? INJURY_PENALTY), 0); parts.push(`${open.length} untreated injur${open.length > 1 ? 'ies' : 'y'}`) }
   return { penalty, why: parts.join(', ') }
 }
 

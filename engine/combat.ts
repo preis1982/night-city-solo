@@ -11,26 +11,31 @@ import { cyberSkillBonus } from './cyber'
 import { captured, decideFate, robbed } from './takenout'
 import { dodgeTotal, loadedOf, spend } from './combat2'
 import { drugBonus } from './economy'
+import { formula, isSeriouslyWounded, onRules, R } from './rules'
 import { bandForDistance, distance, freeCellAtBand, hasLineOfSight, inCover, mapSummary, METERS_PER_CELL, stepAway, stepTo, stepToCover, stepToward, type Pos, type SceneMap } from './grid'
 import { RANGE_BANDS, type Combatant, type GameEvent, type GameState, type Npc, type RangeBand, type Weapon, type WeaponClass } from './types'
 
 // ---- tuning ----
 
 /** DV to hit with a ranged weapon class at each band (house table). */
-export const RANGE_DV: Record<Exclude<WeaponClass, 'melee' | 'brawl'>, Record<RangeBand, number>> = {
-  handgun: { melee: 13, close: 13, medium: 15, far: 20 },
-  smg: { melee: 15, close: 13, medium: 15, far: 20 },
-  shotgun: { melee: 13, close: 13, medium: 17, far: 22 },
-  rifle: { melee: 17, close: 15, medium: 13, far: 15 },
-}
-export const COVER_BONUS = 3
-export const WOUNDED_PENALTY = 2
-export const HEADSHOT_PENALTY = 8
-export const CRIT_BONUS_DAMAGE = 5
+export let RANGE_DV: Record<Exclude<WeaponClass, 'melee' | 'brawl'>, Record<RangeBand, number>> = { handgun: { melee: 13, close: 13, medium: 15, far: 20 }, smg: { melee: 15, close: 13, medium: 15, far: 20 }, shotgun: { melee: 13, close: 13, medium: 17, far: 22 }, rifle: { melee: 17, close: 15, medium: 13, far: 15 } }
+export let COVER_BONUS = 3
+export let WOUNDED_PENALTY = 2
+export let HEADSHOT_PENALTY = 8
+export let CRIT_BONUS_DAMAGE = 5
 /** HP for story NPCs with no enemy template who end up in a fight */
-export const CIVILIAN_HP = 25
-/** Original, narrative-only injury list for crits (2+ sixes on damage). */
-export const CRIT_INJURIES = ['Broken ribs', 'Torn shoulder', 'Concussion', 'Shattered hand', 'Deep gash', 'Ruptured eardrum']
+export let CIVILIAN_HP = 25
+/** Injury names for crits (from the rules) */
+export let CRIT_INJURIES: string[] = []
+let CRIT_SIXES = 2
+let HEADSHOT_MULT = 2
+let MELEE_ARMOR = 0.5
+onRules((r) => {
+  const c = r.combat
+  RANGE_DV = c.rangeDv; COVER_BONUS = c.coverBonus; WOUNDED_PENALTY = c.woundedPenalty; HEADSHOT_PENALTY = c.headshotPenalty
+  CRIT_BONUS_DAMAGE = c.critBonusDamage; CIVILIAN_HP = c.civilianHp; CRIT_INJURIES = c.critInjuries.map(i => i.name)
+  CRIT_SIXES = c.critSixes; HEADSHOT_MULT = c.headshotMultiplier; MELEE_ARMOR = c.meleeArmorFactor
+})
 
 // ---- context handed in by dispatch ----
 
@@ -109,7 +114,7 @@ const tpl = (ctx: CombatCtx, npc: Npc): NpcTemplate | undefined => npc.templateI
 const npcById = (ctx: CombatCtx, id: string) => ctx.s.npcs.find(n => n.id === id)
 const nameOf = (ctx: CombatCtx, id: string) => id === 'pc' ? ctx.s.pc.name : npcById(ctx, id)?.name ?? id
 const activeHostiles = (ctx: CombatCtx) => ctx.s.npcs.filter(n => n.hostile && n.status === 'active')
-const wounded = (hp: number, max: number) => hp <= max / 2
+const wounded = (hp: number, max: number) => isSeriouslyWounded(hp, max)
 
 function combatant(ctx: CombatCtx, id: string): Combatant {
   const c = ctx.s.combat?.order.find(x => x.id === id)
@@ -192,10 +197,10 @@ function applyDamage(ctx: CombatCtx, attackerId: string, targetId: string, weapo
   const armor = isPc ? ctx.s.pc.armor : (npc!.armor ??= { head: 0, body: 0 })
   const fullSp = armor[aim]
   const ap = !melee && attackerId === 'pc' && !!ctx.s.pc.weapons.find(w => w.name === weapon.name)?.ap
-  const sp = melee || ap ? Math.ceil(fullSp / 2) : fullSp
+  const sp = melee || ap ? Math.ceil(fullSp * MELEE_ARMOR) : fullSp
   const through = Math.max(0, r.total - sp)
-  const crit = through > 0 && sixes >= 2 ? CRIT_INJURIES[ctx.rng.die(CRIT_INJURIES.length) - 1]! : null
-  const hpLoss = through * (aim === 'head' ? 2 : 1) + (crit ? CRIT_BONUS_DAMAGE : 0)
+  const crit = through > 0 && sixes >= CRIT_SIXES ? CRIT_INJURIES[ctx.rng.die(CRIT_INJURIES.length) - 1]! : null
+  const hpLoss = through * (aim === 'head' ? HEADSHOT_MULT : 1) + (crit ? CRIT_BONUS_DAMAGE : 0)
   const ablated = through > 0 && fullSp > 0
   if (ablated) armor[aim] = fullSp - 1
 
@@ -277,7 +282,7 @@ function startTurn(ctx: CombatCtx) {
   if (c.id === 'pc' && ctx.s.pc.hp < 1) {
     // House death save: d10 must be ≤ BODY − saves already made.
     const made = Math.max(0, ctx.s.pc.deathSaves ?? 0)
-    const target = ctx.s.pc.stats.BODY - made
+    const target = Math.floor(formula(R().derived.deathSave, { ...ctx.s.pc.stats, saves: made }))
     const d = ctx.rng.die(10)
     const survived = d <= target
     ctx.events.push({ type: 'DeathSave', roll: d, target, survived })

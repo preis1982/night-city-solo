@@ -4,10 +4,12 @@ import type { ContentRegistry } from './content/registry'
 import type { Item } from './content/schema'
 import type { Rng } from './rng'
 import type { GameEvent, GameState } from './types'
-import { shopAccess } from './economy'
+import { basePrice, shopAccess } from './economy'
+import { humanityFromStats, onRules } from './rules'
 
-export const THERAPY_COST_PER_DAY = 200
-export const PERMANENT_LOSS_PER_IMPLANT = 2
+export let THERAPY_COST_PER_DAY = 200
+export let PERMANENT_LOSS_PER_IMPLANT = 2
+onRules((r) => { THERAPY_COST_PER_DAY = r.humanity.therapyPerDay; PERMANENT_LOSS_PER_IMPLANT = r.humanity.permanentLossPerImplant })
 export const HUMANITY_THRESHOLDS = [
   { below: 40, state: 'cold' as const, text: 'the chrome is getting to them: colder, more detached' },
   { below: 20, state: 'edge' as const, text: 'on the edge: flashes of rage, people feel like objects' },
@@ -25,7 +27,7 @@ export interface CyberCtx {
   newId: (prefix: string) => string
 }
 
-export const humanityMax = (s: GameState) => s.pc.stats.EMP * 10
+export const humanityMax = (s: GameState) => humanityFromStats(s.pc.stats)
 export const humanity = (s: GameState) => s.pc.humanity ?? humanityMax(s)
 /** Therapy can't restore what the implants permanently took. */
 export const humanityCeiling = (s: GameState) => Math.max(0, humanityMax(s) - (s.pc.cyberware ?? []).length * PERMANENT_LOSS_PER_IMPLANT)
@@ -72,9 +74,10 @@ export function install(ctx: CyberCtx, itemId: string) {
   const needs = item.cyber.upgrades ?? item.cyber.requires
   const base = needs ? (s.pc.cyberware ?? []).find(c => c.itemId === needs) : undefined
   if (needs && !base) throw new CyberError(`${item.name} needs ${ctx.content.item(needs)?.name ?? needs} installed first`)
-  if ((s.pc.eddies ?? 0) < item.price) throw new CyberError(`${item.name} costs ${item.price}eb installed; you have ${s.pc.eddies ?? 0}eb`)
-  s.pc.eddies = (s.pc.eddies ?? 0) - item.price
-  ctx.events.push({ type: 'MoneyChanged', amount: -item.price, reason: `${item.name} installed`, balance: s.pc.eddies })
+  const price = basePrice(item)
+  if ((s.pc.eddies ?? 0) < price) throw new CyberError(`${item.name} costs ${price}eb installed; you have ${s.pc.eddies ?? 0}eb`)
+  s.pc.eddies = (s.pc.eddies ?? 0) - price
+  ctx.events.push({ type: 'MoneyChanged', amount: -price, reason: `${item.name} installed`, balance: s.pc.eddies })
   // an upgrade replaces the old part (its effects go, no refund)
   if (item.cyber.upgrades && base) stripImplant(ctx, base)
   ;(s.pc.cyberware ??= []).push({ id: ctx.newId('c'), itemId, name: item.name })
@@ -108,7 +111,7 @@ export function removeImplant(ctx: CyberCtx, id: string) {
   const c = (s.pc.cyberware ?? []).find(x => x.id === id)
   if (!c) throw new CyberError(`No implant ${id}`)
   const item = c.itemId ? ctx.content.item(c.itemId) : undefined
-  const refund = item ? Math.round(item.price * 0.3) - Math.round(item.price * 0.2) : 0
+  const refund = item ? Math.round(basePrice(item) * 0.3) - Math.round(basePrice(item) * 0.2) : 0
   stripImplant(ctx, c)
   s.pc.eddies = (s.pc.eddies ?? 0) + refund
   ctx.events.push({ type: 'MoneyChanged', amount: refund, reason: `${c.name} removed`, balance: s.pc.eddies })

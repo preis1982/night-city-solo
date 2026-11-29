@@ -120,7 +120,7 @@ const inventory = computed(() => [...(props.pc.inventory ?? [])].sort((a, b) => 
           <span>{{ s.name }} <span class="dim">{{ s.stat }}</span><span v-if="signature(s.name)" class="neon2" title="role signature skill"> ★</span></span>
           <span class="row" style="gap: 4px">
             <span><span class="dim">{{ s.level }} →</span> <b>{{ s.base }}</b></span>
-            <button class="mini up" :disabled="busy || s.level >= 10 || ip < skillCost(s.level + 1)" :title="`${s.name} ${s.level + 1} costs ${skillCost(s.level + 1)} IP`" @click="emit('act', { type: 'skill.improve', skill: s.name })">+</button>
+            <button class="mini up" :disabled="busy || s.level >= 10 || ip < skillCost(s.level + 1, s.name)" :title="`${s.name} ${s.level + 1} costs ${skillCost(s.level + 1)} IP`" @click="emit('act', { type: 'skill.improve', skill: s.name })">+</button>
           </span>
         </div>
       </div>

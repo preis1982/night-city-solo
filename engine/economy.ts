@@ -6,17 +6,25 @@ import type { Rng } from './rng'
 import type { GameEvent, GameState, InventoryItem, VendorType } from './types'
 import { execStipend, fixerDiscount, techRepairFactor } from './roles'
 import { shopsClosed } from './city'
+import { onRules, R } from './rules'
 
-export const SELL_RATE = 0.5
-export const CLINIC_COST_PER_DAY = 150
-export const ARMOR_REPAIR_COST_PER_SP = 20
+export let SELL_RATE = 0.5
+export let CLINIC_COST_PER_DAY = 150
+export let ARMOR_REPAIR_COST_PER_SP = 20
 export const MAX_GIG_PAYMENT = 50_000
 export const DEFAULT_LIFESTYLE = { name: 'Cube hotel', rent: 500 }
 
 export class EconomyError extends Error {}
 
 const AVAIL = ['everywhere', 'street', 'specialist', 'rare'] as const
-export const BLACK_MARKET_MARKUP = 1.25
+export let BLACK_MARKET_MARKUP = 1.25
+onRules((r) => { SELL_RATE = r.economy.sellRate; CLINIC_COST_PER_DAY = r.economy.clinicPerDay; ARMOR_REPAIR_COST_PER_SP = r.economy.repairPerSp; BLACK_MARKET_MARKUP = r.economy.blackMarketMarkup })
+
+/** An item's list price under the current rules (exact override, else the catalog price × the price scale). */
+export function basePrice(item: Item) {
+  const r = R().economy
+  return r.prices[item.id] ?? Math.round(item.price * r.priceScale)
+}
 
 /** Does this kind of vendor stock this item? ('anywhere' = a campaign that doesn't track places) */
 export function sells(v: VendorType | 'anywhere' | undefined, item: Item): boolean {
@@ -56,7 +64,7 @@ export function shopAccess(s: GameState): { vendor?: VendorType | 'anywhere', ge
 
 /** What an item costs here (black-market markup, Fixer discount). */
 export function priceHere(s: GameState, item: Item) {
-  return Math.round(item.price * shopAccess(s).markup * (1 - fixerDiscount(s)))
+  return Math.round(basePrice(item) * shopAccess(s).markup * (1 - fixerDiscount(s)))
 }
 
 export interface EconCtx {
@@ -124,7 +132,8 @@ export function sell(ctx: EconCtx, invId: string, qty: number) {
   if (!inv) throw new EconomyError(`No item ${invId}`)
   if (inv.equipped) throw new EconomyError(`Take off the ${inv.name} first`)
   const n = Math.min(qty, inv.qty)
-  const price = Math.floor((def(ctx, inv)?.price ?? 20) * SELL_RATE) * n
+  const d = def(ctx, inv)
+  const price = Math.floor((d ? basePrice(d) : 20) * SELL_RATE) * n
   loseItem(ctx, invId, n, 'sold')
   changeMoney(ctx, price, `sold ${inv.name}${n > 1 ? ` ×${n}` : ''}`)
 }

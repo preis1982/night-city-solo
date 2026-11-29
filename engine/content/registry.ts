@@ -1,4 +1,5 @@
 import { ZodError } from 'zod'
+import { checkFormulas, DEFAULT_RULES, mergeRules, RulesSchema, type Rules } from '../rules'
 import {
   ContentFileSchema, GigTemplateSchema, ItemSchema, NpcTemplateSchema, OracleSchema, PackSchema, TableSchema,
   type GigTemplate, type Item, type NpcTemplate, type Oracle, type Pack, type Table,
@@ -14,6 +15,8 @@ export class ContentRegistry {
   npcs = new Map<string, Sourced<NpcTemplate>>()
   items = new Map<string, Sourced<Item>>()
   gigs = new Map<string, Sourced<GigTemplate>>()
+  private ruleLayers: { pack: string, raw: unknown }[] = []
+  private resolved: Rules | null = null
   errors: string[] = []
 
   addPack(raw: unknown, where: string): Pack | null {
@@ -42,6 +45,7 @@ export class ContentRegistry {
     put(this.npcs, NpcTemplateSchema, file.data.npcs, 'npcs')
     put(this.items, ItemSchema, file.data.items, 'items')
     put(this.gigs, GigTemplateSchema, file.data.gigs, 'gigs')
+    if (file.data.rules) { this.ruleLayers.push({ pack: pack.id, raw: file.data.rules }); this.resolved = null }
   }
 
   table(id: string) { return this.tables.get(id)?.item }
@@ -49,6 +53,22 @@ export class ContentRegistry {
   npc(id: string) { return this.npcs.get(id)?.item }
   item(id: string) { return this.items.get(id)?.item }
   gig(id: string) { return this.gigs.get(id)?.item }
+
+  /** The rules in force: house defaults, then each pack's overrides by priority (higher wins). */
+  get rules(): Rules {
+    if (this.resolved) return this.resolved
+    const layers = [...this.ruleLayers].sort((a, b) => (this.packs.get(a.pack)?.priority ?? 0) - (this.packs.get(b.pack)?.priority ?? 0)).map(l => l.raw)
+    const r = RulesSchema.safeParse(mergeRules({}, ...layers))
+    if (!r.success) { this.errors.push(`rules: ${fmt(r.error)}`); this.resolved = DEFAULT_RULES }
+    else {
+      const bad = checkFormulas(r.data)
+      if (bad.length) { this.errors.push(...bad.map(b => `rules ${b}`)); this.resolved = DEFAULT_RULES }
+      else this.resolved = r.data
+    }
+    return this.resolved
+  }
+  /** Which packs changed the rules (for the UI). */
+  get ruleSources() { return this.ruleLayers.map(l => l.pack) }
 
   /** Validate cross references ({{table:x}}, {{spawn:y}}) once everything is loaded. */
   checkRefs() {

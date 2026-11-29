@@ -194,6 +194,8 @@ export const GigTemplateSchema = z.object({
 export type GigTemplate = z.infer<typeof GigTemplateSchema>
 
 export const ContentFileSchema = z.object({
+  /** rule overrides (see engine/rules.ts); packs merge by priority */
+  rules: z.record(z.string(), z.unknown()).optional(),
   gigs: z.array(z.unknown()).optional(),
   items: z.array(z.unknown()).optional(),
   tables: z.array(z.unknown()).optional(),

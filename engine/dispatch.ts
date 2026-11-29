@@ -15,6 +15,7 @@ import { createWorld, enterLocation, findLocation, WorldInputSchema } from './wo
 import { buildCharacter, CharacterInputSchema } from './chargen'
 import { netAct, NetError, startNetrun } from './netrun'
 import { heatFromEvents, heatTrouble } from './heat'
+import { setRules } from './rules'
 import { advancePhase, callContact, ContactError, isNight, phaseOf, travelCost } from './city'
 import { clocksFromEvents } from './clocks'
 import { acceptGig, changeRep, GigError, postBoard, settleGig } from './gigs'
@@ -215,6 +216,7 @@ export const T = {
 
 /** Pure: same (state, action, content) in → same (state, events) out. */
 export function dispatch(prev: GameState, action: Action, content: ContentRegistry): DispatchResult {
+  setRules(content.rules)
   const s = migrateState(structuredClone(prev))
   const ctx: Ctx = { s, rng: createRng(s.rngState), content, events: [] }
   if (s.pc.dead && DEAD_BLOCKED.test(action.type)) throw new ActionError(`${s.pc.name} is dead. Make a new character to go on.`)
@@ -641,7 +643,7 @@ const handlers: Handlers = {
       pc.skills.push(sk)
     }
     if (sk.level >= MAX_SKILL) throw new ActionError(`${sk.name} is already at ${MAX_SKILL}`)
-    const cost = skillCost(sk.level + 1)
+    const cost = skillCost(sk.level + 1, sk.name)
     if ((pc.ip ?? 0) < cost) throw new ActionError(`${sk.name} ${sk.level + 1} costs ${cost} IP; you have ${pc.ip ?? 0}`)
     pc.ip = (pc.ip ?? 0) - cost
     sk.level += 1

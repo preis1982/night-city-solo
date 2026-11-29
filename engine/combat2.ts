@@ -6,15 +6,18 @@ import { cyberSkillBonus } from './cyber'
 import { roleSkillBonus } from './roles'
 import type { CombatCtx } from './combat'
 import { CombatError } from './combat'
+import { onRules } from './rules'
 import type { Combatant, InventoryItem, Npc, RangeBand, Weapon } from './types'
 
 export const MAG_DEFAULT: Record<string, number> = { handgun: 8, smg: 30, shotgun: 4, rifle: 25 }
-export const AUTOFIRE_ROUNDS = 10
+export let AUTOFIRE_ROUNDS = 10
 /** DV to land autofire at each range (house table) */
-export const AUTOFIRE_DV: Record<RangeBand, number> = { melee: 17, close: 15, medium: 17, far: 21 }
-export const THROW_DV: Record<RangeBand, number> = { melee: 15, close: 13, medium: 15, far: 19 }
+export let AUTOFIRE_DV: Record<RangeBand, number> = { melee: 17, close: 15, medium: 17, far: 21 }
+export let THROW_DV: Record<RangeBand, number> = { melee: 15, close: 13, medium: 15, far: 19 }
 /** REF needed to try to dodge bullets */
-export const DODGE_REF = 8
+export let DODGE_REF = 8
+let AUTOFIRE_MAX = 3
+onRules((r) => { AUTOFIRE_ROUNDS = r.combat.autofireRounds; AUTOFIRE_DV = r.combat.autofireDv; THROW_DV = r.combat.throwDv; DODGE_REF = r.combat.dodgeRef; AUTOFIRE_MAX = r.combat.autofireMaxMultiplier })
 
 const gunClass = (w: Weapon) => w.class ?? (w.skill === 'Handgun' ? 'handgun' : w.skill === 'Shoulder Arms' ? 'rifle' : 'melee')
 export const isGun = (w: Weapon) => ['handgun', 'smg', 'shotgun', 'rifle'].includes(gunClass(w))
@@ -93,7 +96,7 @@ export function autofire(ctx: CombatCtx, targetId?: string) {
   const dv = AUTOFIRE_DV[band] + (t.cover ? 3 : 0)
   const total = pcBase(ctx, 'Autofire') + rollD10Exploding(ctx.rng).total
   const hit = total > dv
-  const multiplier = hit ? Math.min(3, 1 + Math.max(1, Math.floor((total - dv) / 3))) : 0
+  const multiplier = hit ? Math.min(AUTOFIRE_MAX, 1 + Math.max(1, Math.floor((total - dv) / 3))) : 0
   ctx.events.push({ type: 'Autofire', weapon: w.name, target: t.id, targetName: npc(ctx, t.id).name, total, dv, hit, multiplier })
   if (hit) hurt(ctx, npc(ctx, t.id), `${multiplier * 2}d6`, w.ap ? 0.5 : 1)
 }
