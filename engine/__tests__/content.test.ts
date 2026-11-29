@@ -138,3 +138,33 @@ describe('skill list paste', () => {
     expect(r.errors).toHaveLength(1)
   })
 })
+
+import { guessTier, parseStatBlock } from '../content/import'
+import { COMMON_SKILLS } from '../skills'
+describe('enemy stat block paste', () => {
+  const names = Object.keys(COMMON_SKILLS)
+  it('reads an inline block', () => {
+    const r = parseStatBlock(`Dock Boss
+INT 6 REF 7 DEX 6 TECH 4 COOL 8 WILL 7 LUCK 5 MOVE 6 BODY 8 EMP 3
+HP 50  SP 11/13
+Skills: Handgun 14, Evasion 12, Intimidation 15, Brawling 13
+Weapons: Very Heavy Pistol 4d6 ROF 1, Combat Knife 1d6 ROF 2
+Cyberware: Subdermal plating, Targeting optics`, names)
+    expect(r.name).toBe('Dock Boss')
+    expect(r.stats.REF).toBe(7)
+    expect(r.stats.EMP).toBe(3)
+    expect(r.hp).toBe(50)
+    expect(r.armor).toEqual({ head: 11, body: 13 })
+    expect(r.skills).toMatchObject({ Handgun: 14, Evasion: 12, Intimidation: 15, Brawling: 13 })
+    expect(r.weapons.map(w => [w.name, w.damage, w.rof, w.skill])).toEqual([['Very Heavy Pistol', '4d6', 1, 'Handgun'], ['Combat Knife', '1d6', 2, 'Melee Weapon']])
+    expect(r.cyberware).toEqual(['Subdermal plating', 'Targeting optics'])
+    expect(r.missing).toEqual([])
+    expect(guessTier(r.hp!, 15)).toBe('boss')
+  })
+  it('reads a header row of stats with a value row underneath, and reports what is missing', () => {
+    const r = parseStatBlock(`Street Ganger\nINT REF DEX TECH COOL WILL LUCK MOVE BODY EMP\n3 6 6 3 4 4 3 5 5 3\nShotgun 5d6`, names)
+    expect(r.stats).toMatchObject({ INT: 3, REF: 6, BODY: 5, EMP: 3 })
+    expect(r.weapons[0]).toMatchObject({ name: 'Shotgun', skill: 'Shoulder Arms' })
+    expect(r.missing).toEqual(['HP', 'armor', 'skills'])
+  })
+})

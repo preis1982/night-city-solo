@@ -15,6 +15,7 @@ onMounted(() => { const t = String(route.query.tab ?? ''); if (['tables', 'oracl
 // ---- import your own tables (saved to the private homebrew pack; the GM can roll on them too) ----
 const imp = reactive({ id: '', name: '', roll: 'd6', category: '', text: '' })
 const impResult = ref<{ ok: boolean, errors?: string[], table?: { entries: unknown[] } } | null>(null)
+async function reloadData() { data.value = await $fetch<Full>('/api/content/full') }
 async function runImport(dryRun: boolean) {
   impResult.value = await $fetch('/api/content/import', { method: 'POST', body: { ...imp, category: imp.category || undefined, dryRun } })
   if (impResult.value?.ok && !dryRun) data.value = await $fetch<Full>('/api/content/full')
@@ -176,6 +177,7 @@ function jump(id: string) {
             <span v-for="e in impResult?.errors ?? []" :key="e" class="bad small">✗ {{ e }}</span>
           </div>
         </div>
+        <EnemyImporter @saved="reloadData" />
       </section>
 
       <!-- items -->
