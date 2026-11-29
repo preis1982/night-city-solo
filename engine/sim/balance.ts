@@ -4,6 +4,7 @@ import type { ContentRegistry } from '../content/registry'
 import { dispatch, type Action } from '../dispatch'
 import { createInitialState } from '../state'
 import { createRng } from '../rng'
+import { ammoFor, isGun, loadedOf } from '../combat2'
 import { DIFFICULTY_DV, type GameState, type PlayerCharacter } from '../types'
 
 export interface FightStats {
@@ -26,6 +27,12 @@ export interface Matchup { label: string, foes: { template: string, count: numbe
 
 export type Policy = 'naive' | 'smart'
 
+const nearestBand = (s: GameState) => {
+  const order = ['melee', 'close', 'medium', 'far']
+  const bands = (s.combat?.order ?? []).filter(c => c.id !== 'pc' && s.npcs.find(n => n.id === c.id)?.status === 'active').map(c => order.indexOf(c.band))
+  return order[Math.min(...bands, 3)] ?? 'far'
+}
+
 /**
  * Plays one fight. 'naive' just shoots the nearest foe; 'smart' plays like a careful player:
  * gets into cover first, uses a med kit when low, and otherwise shoots the nearest foe.
@@ -40,7 +47,13 @@ export function simulateFight(m: Matchup, seed: number, content: ContentRegistry
     let a: Action = { type: 'combat.attack' }
     const pcC = s.combat.order.find(c => c.id === 'pc')
     const kit = (s.pc.inventory ?? []).find(x => (x.itemId === 'med-kit' || x.itemId === 'trauma-pack') && x.qty > 0)
+    const best = s.pc.weapons.filter(isGun).sort((x, y) => (y.loaded ?? 99) - (x.loaded ?? 99))[0]
+    const emptyGuns = s.pc.weapons.filter(isGun).every(w => loadedOf(w) <= 0)
+    const hasAmmo = !!best && (s.pc.inventory ?? []).some(i => i.qty > 0 && ammoFor(best).includes(i.itemId ?? ''))
     if (s.pc.hp < 1) a = { type: 'combat.advance' }
+    else if (emptyGuns && hasAmmo) a = { type: 'combat.reload' }
+    else if (policy === 'smart' && nearestBand(s) === 'far' && s.pc.weapons.filter(isGun).every(w => w.class !== 'rifle')) a = { type: 'combat.move', direction: 'closer' }
+    else if (emptyGuns && nearestBand(s) !== 'melee') a = { type: 'combat.move', direction: 'closer' }
     else if (policy === 'smart' && pcC && !pcC.cover && s.combat.round === 1) a = { type: 'combat.cover' }
     else if (policy === 'smart' && healed < 2 && kit && s.pc.hp < s.pc.maxHp / 3) { a = { type: 'item.use', invId: kit.id }; healed++ }
     let r

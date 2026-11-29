@@ -23,7 +23,7 @@ const light: Weapon = { name: 'Light Pistol', skill: 'Handgun', damage: '2d6', r
 const knife: Weapon = { name: 'Combat Knife', skill: 'Melee Weapon', damage: '1d6', rof: 2, class: 'melee' }
 const fists: Weapon = { name: 'Fists', skill: 'Brawling', damage: '1d6', rof: 2, class: 'brawl' }
 const medkit = { itemId: 'med-kit', name: 'Med Kit', kind: 'consumable' as const, qty: 1 }
-const ammo = { itemId: 'ammo-pistol', name: 'Pistol Ammo (box)', kind: 'ammo' as const, qty: 2 }
+const ammo = { itemId: 'ammo-pistol', name: 'Pistol Ammo (box)', kind: 'ammo' as const, qty: 4 }
 export const KITS: Record<string, Kit> = {
   solo: { weapons: [pistol, { name: 'Pump Shotgun', skill: 'Shoulder Arms', damage: '5d6', rof: 1, class: 'shotgun' }, knife, fists], armor: { head: 11, body: 11 }, items: [medkit, ammo, { itemId: 'ammo-shells', name: 'Shotgun Shells (box)', kind: 'ammo', qty: 1 }] },
   netrunner: { cyber: [{ itemId: 'cw-neural-jacks', name: 'Neural Jacks' }], weapons: [light, fists], armor: { head: 0, body: 7 }, items: [medkit, ammo, { itemId: 'cyberdeck-basic', name: 'Street Cyberdeck', kind: 'gear', qty: 1 }, { itemId: 'drug-focus', name: 'Focus Tabs', kind: 'consumable', qty: 1 }] },

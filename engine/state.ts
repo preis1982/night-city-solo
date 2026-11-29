@@ -70,7 +70,7 @@ export function defaultPc(): PlayerCharacter {
     eddies: 500, lifestyle: { name: 'Cube hotel', rent: 500 },
     inventory: [
       { id: 'start-medkit', itemId: 'med-kit', name: 'Med Kit', kind: 'consumable', qty: 1, equipped: false },
-      { id: 'start-ammo', itemId: 'ammo-pistol', name: 'Pistol Ammo (box)', kind: 'ammo', qty: 2, equipped: false },
+      { id: 'start-ammo', itemId: 'ammo-pistol', name: 'Pistol Ammo (box)', kind: 'ammo', qty: 4, equipped: false },
     ],
     weapons: [
       { name: 'Heavy Pistol', skill: 'Handgun', damage: '3d6', rof: 2, class: 'handgun' },

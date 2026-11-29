@@ -139,8 +139,8 @@ npcs:
     EMP: 4
   hp: 30
   armor:
-    head: 7
-    body: 8
+    head: 5
+    body: 6
   skills:
     Handgun: 10
     Shoulder Arms: 9
@@ -535,6 +535,7 @@ npcs:
   - flanks
   - executes
   - never_flees
+  - dodges
   loot: '{{table:street.pockets}}'
 - id: cult-prophet
   name: Cult Prophet

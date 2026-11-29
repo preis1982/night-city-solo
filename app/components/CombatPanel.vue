@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { ammoFor, canAutofire, isGun, loadedOf, magazineOf } from '~~/engine/combat2'
+import type { Weapon } from '~~/engine/types'
 import type { Action } from '~~/engine/dispatch'
 import type { GameState } from '~~/engine/types'
 
@@ -16,6 +18,10 @@ const rows = computed(() => {
   })
 })
 const myTurn = computed(() => rows.value.find(r => r.current)?.id === 'pc')
+const guns = computed(() => props.state.pc.weapons.filter(isGun))
+const auto = computed(() => props.state.pc.weapons.find(canAutofire))
+const grenades = computed(() => (props.state.pc.inventory ?? []).filter(i => i.kind === 'explosive' && i.qty > 0))
+const boxesFor = (w: Weapon) => (props.state.pc.inventory ?? []).filter(i => i.qty > 0 && ammoFor(w).includes(i.itemId ?? '')).reduce((n, i) => n + i.qty, 0)
 </script>
 
 <template>
@@ -41,6 +47,15 @@ const myTurn = computed(() => rows.value.find(r => r.current)?.id === 'pc')
     <div v-if="myTurn" class="row">
       <button class="mini" :disabled="busy" @click="emit('act', { type: 'combat.cover' })">take cover</button>
       <button class="mini" :disabled="busy" title="skip your action" @click="emit('act', { type: 'combat.advance' })">wait</button>
+      <button v-if="guns.some(w => loadedOf(w) < magazineOf(w))" class="mini" :disabled="busy || !guns.some(w => boxesFor(w) > 0)" title="reload the emptiest gun (uses your turn and a box of ammo)" @click="emit('act', { type: 'combat.reload' })">reload</button>
+      <template v-if="auto">
+        <button class="mini" :disabled="busy || loadedOf(auto) < 10" title="10 rounds at the nearest foe; damage multiplies with how well you hit" @click="emit('act', { type: 'combat.autofire' })">autofire</button>
+        <button class="mini" :disabled="busy || loadedOf(auto) < 10" title="10 rounds: everyone in range keeps their head down or loses their next attack" @click="emit('act', { type: 'combat.suppress' })">suppress</button>
+      </template>
+      <button v-for="g in grenades" :key="g.id" class="mini" :disabled="busy" :title="`throw at the nearest foe (${g.qty} left)`" @click="emit('act', { type: 'combat.throw', itemId: g.id })">throw {{ g.name.toLowerCase() }}</button>
+    </div>
+    <div v-if="guns.length" class="ammo small dim">
+      <span v-for="w in guns" :key="w.name" :class="{ empty: loadedOf(w) === 0 }">{{ w.name }} {{ loadedOf(w) }}/{{ magazineOf(w) }}{{ w.ap ? ' AP' : '' }} <span class="faint">({{ boxesFor(w) }} box{{ boxesFor(w) === 1 ? '' : 'es' }})</span></span>
       <span class="dim small">…or just type what you do</span>
     </div>
   </div>
@@ -64,4 +79,7 @@ const myTurn = computed(() => rows.value.find(r => r.current)?.id === 'pc')
 .hp .bar { position: absolute; inset: 0 auto 0 0; background: #6b1f2e; border-radius: 3px; }
 .row-c.me .hp .bar { background: #1f6b4a; }
 .hp span { position: relative; padding-left: 6px; }
+.ammo { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.ammo .empty { color: var(--danger); }
+.faint { color: var(--faint); }
 </style>

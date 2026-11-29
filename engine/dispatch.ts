@@ -18,7 +18,8 @@ import { acceptGig, changeRep, GigError, postBoard, settleGig } from './gigs'
 import { applyPlan, arrivedAt, attemptPath, checkDeadlines, improvise, markStepDone, resolvePendingFights, ThreadError, ThreadPlanSchema, type ThreadDeps } from './threads'
 import { buildMap, distance, MapInputSchema, stepTo, stepToward, type SceneMap } from './grid'
 import { buildLayout, LayoutSpecSchema, mapFromLayout } from './mapbuild'
-import { advance, CombatError, ensureOnMap, pcMoveTo, syncFromMap, endCombat, pcAttack, pcCover, pcMove, startCombat, type CombatCtx } from './combat'
+import { autofire, reload, suppress, throwGrenade } from './combat2'
+import { requirePcTurn as requirePcTurnExported, advance, CombatError, ensureOnMap, pcMoveTo, syncFromMap, endCombat, pcAttack, pcCover, pcMove, startCombat, type CombatCtx } from './combat'
 import { newShuffledDeck, SUIT_DOMAIN } from './solo/deck'
 import { clampChaos, migrateState } from './state'
 import { VENDOR_TYPES, type VendorType, ATTITUDES, DIFFICULTY_DV, STATS, type Attitude, type Card, type Difficulty, type GameEvent, type GameState, type Npc, type Thread } from './types'
@@ -83,6 +84,10 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('combat.attack'), target: z.string().optional(), weapon: z.string().max(60).optional(), aim: z.enum(['body', 'head']).default('body') }),
   z.object({ type: z.literal('combat.move'), direction: z.enum(['closer', 'away']), target: z.string().optional() }),
   z.object({ type: z.literal('combat.cover') }),
+  z.object({ type: z.literal('combat.reload'), weapon: z.string().max(60).optional(), ap: z.boolean().optional() }),
+  z.object({ type: z.literal('combat.autofire'), target: z.string().optional() }),
+  z.object({ type: z.literal('combat.suppress') }),
+  z.object({ type: z.literal('combat.throw'), itemId: z.string().max(60).optional(), target: z.string().optional() }),
   z.object({ type: z.literal('combat.advance') }),
   z.object({ type: z.literal('combat.end') }),
   z.object({ type: z.literal('combat.moveTo'), x: z.number().int().min(0).max(40), y: z.number().int().min(0).max(40) }),
@@ -859,6 +864,11 @@ const handlers: Handlers = {
     spawnNpcs(ctx, a.template, a.count, a.reason, a.name)
   },
 
+  // reloading takes your turn in a fight; out of a fight it's free
+  'combat.reload': (ctx, a) => { const cc = combatCtx(ctx); if (ctx.s.combat) requirePcTurnExported(cc); reload(cc, econCtx(ctx), a.weapon, a.ap ?? false); if (ctx.s.combat) advance(cc) },
+  'combat.autofire': (ctx, a) => { const cc = combatCtx(ctx); requirePcTurnExported(cc); autofire(cc, a.target); advance(cc) },
+  'combat.suppress': (ctx) => { const cc = combatCtx(ctx); requirePcTurnExported(cc); suppress(cc); advance(cc) },
+  'combat.throw': (ctx, a) => { const cc = combatCtx(ctx); requirePcTurnExported(cc); throwGrenade(cc, econCtx(ctx), a.itemId, a.target); advance(cc) },
   'combat.start': (ctx, a) => startCombat(combatCtx(ctx), a.npcIds),
   'combat.attack': (ctx, a) => {
     const cc = combatCtx(ctx)

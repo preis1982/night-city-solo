@@ -65,9 +65,9 @@ export default defineEventHandler(async (event) => {
     try { state = (await drawSceneMap(id)).state }
     catch (e: any) { failed.push(`map: ${e?.statusMessage ?? e.message}`) }
   }
-  const TURN_ACTIONS = new Set(['combat.attack', 'combat.move', 'combat.cover'])
+  const TURN_ACTIONS = new Set(['combat.attack', 'combat.move', 'combat.cover', 'combat.autofire', 'combat.suppress', 'combat.throw'])
   /** these already advance the fight themselves when used mid-combat */
-  const SELF_ADVANCING = new Set(['heal.patch', 'heal.stabilize', 'heal.treat', 'heal.npc', 'item.use'])
+  const SELF_ADVANCING = new Set(['combat.reload', 'heal.patch', 'heal.stabilize', 'heal.treat', 'heal.npc', 'item.use'])
   let usedCombatTurn = false
   for (const action of plan.actions) {
     try {

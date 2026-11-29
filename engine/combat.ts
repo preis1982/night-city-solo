@@ -9,6 +9,7 @@ import { addInjury, pcPenalty, type HealCtx } from './healing'
 import { consumeLuck, roleSkillBonus, soloInitiativeBonus } from './roles'
 import { cyberSkillBonus } from './cyber'
 import { captured, decideFate, robbed } from './takenout'
+import { dodgeTotal, loadedOf, spend } from './combat2'
 import { drugBonus } from './economy'
 import { bandForDistance, distance, freeCellAtBand, hasLineOfSight, inCover, mapSummary, METERS_PER_CELL, stepAway, stepTo, stepToCover, stepToward, type Pos, type SceneMap } from './grid'
 import { RANGE_BANDS, type Combatant, type GameEvent, type GameState, type Npc, type RangeBand, type Weapon, type WeaponClass } from './types'
@@ -169,7 +170,10 @@ function resolveAttack(ctx: CombatCtx, attacker: Side, targetId: string, weapon:
   }
   else {
     const cover = geoCover ?? (targetId === 'pc' ? combatant(ctx, 'pc').cover : targetC.cover)
-    const dv = RANGE_DV[weaponClass(weapon) as keyof typeof RANGE_DV][band] + (cover ? COVER_BONUS : 0)
+    let dv = RANGE_DV[weaponClass(weapon) as keyof typeof RANGE_DV][band] + (cover ? COVER_BONUS : 0)
+    // fast enough to dodge bullets: the better of the DV and their dodge
+    const dodge = dodgeTotal(ctx, targetId)
+    if (dodge !== null && dodge > dv) { dv = dodge; ctx.events.push({ type: 'Dodged', id: targetId, name: nameOf(ctx, targetId), total: dodge }) }
     defense = { kind: 'dv', dv, band, cover }
     hit = total > dv
   }
@@ -187,7 +191,8 @@ function applyDamage(ctx: CombatCtx, attackerId: string, targetId: string, weapo
   const npc = isPc ? undefined : npcById(ctx, targetId)!
   const armor = isPc ? ctx.s.pc.armor : (npc!.armor ??= { head: 0, body: 0 })
   const fullSp = armor[aim]
-  const sp = melee ? Math.ceil(fullSp / 2) : fullSp
+  const ap = !melee && attackerId === 'pc' && !!ctx.s.pc.weapons.find(w => w.name === weapon.name)?.ap
+  const sp = melee || ap ? Math.ceil(fullSp / 2) : fullSp
   const through = Math.max(0, r.total - sp)
   const crit = through > 0 && sixes >= 2 ? CRIT_INJURIES[ctx.rng.die(CRIT_INJURIES.length) - 1]! : null
   const hpLoss = through * (aim === 'head' ? 2 : 1) + (crit ? CRIT_BONUS_DAMAGE : 0)
@@ -328,6 +333,12 @@ function npcTurn(ctx: CombatCtx, c: Combatant) {
       }
     }
   }
+  // pinned by suppressive fire or a flashbang: head down this turn
+  if (c.pinned) {
+    c.pinned = false
+    ctx.events.push({ type: 'NpcDecision', id: npc.id, name: npc.name, decision: 'keeps their head down' })
+    return
+  }
   // 3) positioning
   const weapons = (t?.weapons ?? [{ name: 'Fists', skill: 'Brawling', damage: '1d6', rof: 2 }]) as Weapon[]
   const melee = weapons.filter(isMelee).sort((a, b) => avgDamage(b) - avgDamage(a))
@@ -398,9 +409,9 @@ function volley(ctx: CombatCtx, attacker: Side, targetId: string, weapon: Weapon
   }
 }
 
-/** Ammo hook (filled in by the ammo rules); true = the shot can be fired. */
-function spendRound(_ctx: CombatCtx, _attackerId: string, _weapon: Weapon) {
-  return true
+/** Ammo: true = the shot can be fired. */
+function spendRound(ctx: CombatCtx, attackerId: string, weapon: Weapon) {
+  return spend(ctx, attackerId, weapon, 1)
 }
 
 // ---- player-facing actions ----
@@ -441,7 +452,7 @@ export function startCombat(ctx: CombatCtx, npcIds?: string[]) {
   }
 }
 
-function requirePcTurn(ctx: CombatCtx) {
+export function requirePcTurn(ctx: CombatCtx) {
   if (!ctx.s.combat) throw new CombatError('No fight in progress')
   if (current(ctx).id !== 'pc') throw new CombatError(`It's ${nameOf(ctx, current(ctx).id)}'s turn`)
   if (ctx.s.pc.hp < 1) throw new CombatError(`${ctx.s.pc.name} is mortally wounded and can't act`)
@@ -459,8 +470,9 @@ export function pcAttack(ctx: CombatCtx, targetId: string | undefined, weaponNam
   if (!weapon) {
     // sensible default: whatever hurts this target most from here (armor counts; melee halves it)
     const adjacentNow = m?.tokens[target.id] && m.tokens.pc ? distance(m.tokens.pc, m.tokens[target.id]!) <= 1 : target.band === 'melee'
-    weapon = bestWeapon(pc.weapons, adjacentNow, npcById(ctx, target.id)?.armor?.body ?? 0)
+    weapon = bestWeapon(pc.weapons.filter(w => loadedOf(w) > 0), adjacentNow, npcById(ctx, target.id)?.armor?.body ?? 0)
   }
+  if (weapon && loadedOf(weapon) <= 0) throw new CombatError(`The ${weapon.name} is empty: reload`)
   if (!weapon) throw new CombatError(`${pc.name} has no weapon`)
   const base = pcSkillBase(ctx, weapon.skill, isMelee(weapon) ? 'DEX' : 'REF') + roleSkillBonus(ctx.s, weapon.skill).value + cyberSkillBonus(ctx.s, ctx.content, weapon.skill).value + drugBonus(ctx.s, weapon.skill).value
   const luck = consumeLuck(ctx.s, ctx.events, `attack with ${weapon.name}`)

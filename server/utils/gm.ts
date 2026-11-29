@@ -113,6 +113,10 @@ function planSchema(c: ReturnType<typeof gmChoices>) {
     required: ['kind', 'direction', 'reason'],
   }
   const cover = { type: 'object', properties: { kind: kind('cover'), reason: str() }, required: ['kind', 'reason'] }
+  const reloadK = { type: 'object', properties: { kind: kind('reload'), reason: str() }, required: ['kind', 'reason'] }
+  const autoK = { type: 'object', properties: { kind: kind('autofire'), target: str({ enum: foeIds.length ? foeIds : ['none'] }), reason: str() }, required: ['kind', 'reason'] }
+  const suppressK = { type: 'object', properties: { kind: kind('suppress'), reason: str() }, required: ['kind', 'reason'] }
+  const throwK = { type: 'object', properties: { kind: kind('throw'), target: str({ enum: foeIds.length ? foeIds : ['none'] }), reason: str() }, required: ['kind', 'reason'] }
   const start = { type: 'object', properties: { kind: kind('start_combat'), reason: str() }, required: ['kind', 'reason'] }
   const travel = {
     type: 'object',
@@ -181,7 +185,7 @@ function planSchema(c: ReturnType<typeof gmChoices>) {
     return { type: 'object', properties: { rolls: { type: 'array', maxItems: 1, items: { anyOf: [approach, loud, abort, ...(c.asksQuestion ? [oracle] : [])] } } }, required: ['rolls'] }
   }
   const kinds: object[] = c.inCombat
-    ? [attack, move, cover, check, heal, ...(c.bag.length ? [useK] : []), ...(c.asksQuestion ? [oracle] : [])]
+    ? [attack, move, cover, reloadK, autoK, suppressK, throwK, check, heal, ...(c.bag.length ? [useK] : []), ...(c.asksQuestion ? [oracle] : [])]
     : [check, oracle, table, spawn, start, heal, restK, buyK, infiltrate, ...(c.bag.length ? [useK] : []), ...(c.places.length ? [travel] : []), ...(c.stepPaths.length ? [threadPath] : []), work, ...(c.canJackIn ? [jackIn] : []), ...(c.planBSteps.length ? [planB] : [])]
   if (!c.inCombat && c.foes.length) kinds.push(attack)
   return {
@@ -196,7 +200,7 @@ const PlanItem = z.object({
   step: z.string().optional(),
   action: z.string().optional(),
   security: z.string().optional(),
-  kind: z.enum(['net', 'jack_in', 'look_for_work', 'thread_path', 'plan_b', 'check', 'oracle', 'table', 'spawn', 'attack', 'move', 'cover', 'start_combat', 'heal', 'rest', 'travel', 'buy', 'use_item', 'approach', 'go_loud', 'abort_infiltration', 'infiltrate', 'step', 'wait', 'distract', 'takedown', 'trick', 'complete']),
+  kind: z.enum(['reload', 'autofire', 'suppress', 'throw', 'net', 'jack_in', 'look_for_work', 'thread_path', 'plan_b', 'check', 'oracle', 'table', 'spawn', 'attack', 'move', 'cover', 'start_combat', 'heal', 'rest', 'travel', 'buy', 'use_item', 'approach', 'go_loud', 'abort_infiltration', 'infiltrate', 'step', 'wait', 'distract', 'takedown', 'trick', 'complete']),
   lethal: z.boolean().optional(),
   trick: z.enum(['hack', 'bluff', 'bribe']).optional(),
   approach: z.string().optional(),
@@ -237,6 +241,7 @@ It is the player character's turn. Turn what they describe into exactly ONE acti
 - "attack": shoot or strike a foe. Pick the target id from the combat list (the one they name, else the closest), the weapon they use (guns at range, blades/fists only at melee range), aim "head" only if they say so (harder to hit, double damage).
 - "move": "closer" to close distance (needed for melee) or "away" to retreat/flee; give the target id when moving relative to one foe.
 - "cover": duck behind something solid.
+- "reload": reload a gun. "autofire": spray a burst at one foe (needs an SMG or assault rifle). "suppress": lay down fire so they keep their heads down. "throw": throw a grenade at a foe.
 - "heal": "patch" to bandage wounds (First Aid), "stabilize" if they are dying, "treat" a critical injury. Uses their turn.
 - "check": anything else that takes their turn (hack a turret, intimidate them into surrendering, climb out a window). Use the skill matching the action.
 - "oracle": only if they ask a question about the battlefield.
@@ -417,6 +422,10 @@ export async function planTurn(state: GameState, content: ContentRegistry, recen
       }
       case 'move': candidate = { type: 'combat.move', direction: r.direction ?? 'closer', target: r.target === 'none' ? undefined : r.target }; break
       case 'cover': candidate = { type: 'combat.cover' }; break
+      case 'reload': candidate = { type: 'combat.reload' }; break
+      case 'autofire': candidate = { type: 'combat.autofire', target: r.target === 'none' ? undefined : r.target }; break
+      case 'suppress': candidate = { type: 'combat.suppress' }; break
+      case 'throw': candidate = { type: 'combat.throw', target: r.target === 'none' ? undefined : r.target }; break
       case 'start_combat': candidate = { type: 'combat.start', reason: r.reason }; break
       case 'heal': {
         // If the player names one of their open injuries ("set my ribs"), that's treatment, whatever the model picked.

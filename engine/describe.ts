@@ -17,6 +17,13 @@ export function describeEvent(e: GameEvent, s?: GameState): string {
     case 'SceneClosed': return `Scene ${e.no} closed. Chaos ${e.chaosDelta >= 0 ? '+' : ''}${e.chaosDelta} → ${e.chaos}.`
     case 'ChaosChanged': return `Chaos ${e.from} → ${e.to}.`
     case 'ThreadAdded': return `New thread: ${e.title}`
+    case 'Reloaded': return `Reloaded the ${e.weapon} (${e.ammo}${e.ap ? ': armor-piercing' : ''}).`
+    case 'OutOfAmmo': return `Click. The ${e.weapon} is empty.`
+    case 'Autofire': return `Autofire with the ${e.weapon} at ${e.targetName}: ${e.total} vs DV ${e.dv}, ${e.hit ? `hit ×${e.multiplier}` : 'miss'}.`
+    case 'Suppressed': return `Suppressive fire with the ${e.weapon}${e.pinned.length ? `: ${e.pinned.join(', ')} pinned down` : ''}${e.held.length ? `${e.pinned.length ? ';' : ':'} ${e.held.join(', ')} hold their nerve` : ''}.`
+    case 'GrenadeThrown': return `${e.item} at ${e.targetName}: ${e.total} vs DV ${e.dv}, ${e.hit ? `lands${e.caught.length ? ` — caught: ${e.caught.join(', ')}` : ''}` : 'goes wide'}.`
+    case 'Pinned': return `${e.name} is blinded and deafened.`
+    case 'Dodged': return `${e.name} twists out of the line of fire (dodge ${e.total}).`
     case 'TakenOut': return e.fate === 'finished' ? `${e.by} moves in to finish the job.` : e.fate === 'robbed' ? `Taken out. ${e.by}'s crew strips you and leaves you bleeding${e.lost.length ? ` (lost: ${e.lost.join(', ')})` : ''}. You come to later, 1 HP.` : `Taken out and taken in by ${e.by}. You wake in a cell, 1 HP${e.lost.length ? `; confiscated: ${e.lost.join(', ')}` : ''}.`
     case 'GearRecovered': return e.items.length ? `Gear back: ${e.items.join(', ')}.` : 'Nothing of yours left to recover.'
     case 'ThreadPlanned': return `"${e.title}" — to finish it: ${e.steps.join(' → ')}`

@@ -19,7 +19,9 @@ function brawl(seed: number, template = 'street-punk', count = 2) {
   for (let i = 0; i < 200 && s.combat; i++) {
     if (s.pc.hp < 1) { const r = run(s, { type: 'combat.advance' }); s = r.state; events = events.concat(r.events); continue }
     // close in if only melee would reach; otherwise shoot
-    const r = run(s, { type: 'combat.attack' })
+    let r
+    try { r = run(s, { type: 'combat.attack' }) }
+    catch { try { r = run(s, { type: 'combat.reload' }) } catch { r = run(s, { type: 'combat.advance' }) } }
     s = r.state; events = events.concat(r.events)
   }
   return { s, events }
@@ -160,5 +162,50 @@ describe('taken out (when the character drops)', () => {
     s = run(s, { type: 'thread.attempt', id: capturedId!, pathId: 'p3' }, { type: 'thread.attempt', id: capturedId!, pathId: 'p2' }).state
     expect(s.pc.weapons.some(w => w.name === 'Heavy Pistol')).toBe(true)
     expect(s.threads.find(t => t.id === capturedId)!.status).toBe('resolved')
+  })
+})
+
+describe('ammo, autofire, suppression, grenades', () => {
+  const fight = (seed: number, template = 'street-punk', count = 2) => run(createInitialState('a', seed), { type: 'npc.spawn', template, count }, { type: 'combat.start' }).state
+  const onTurn = (s: GameState) => { for (let i = 0; i < 10 && s.combat && s.combat.order[s.combat.turn]!.id !== 'pc'; i++) s = run(s, { type: 'combat.advance' }).state; return s }
+  it('guns run dry and a reload uses a box', () => {
+    let s = onTurn(fight(1, 'gang-boss', 1))
+    const gun = s.pc.weapons.find(w => w.name === 'Heavy Pistol')!
+    gun.loaded = 0
+    expect(() => run(s, { type: 'combat.attack', weapon: 'Heavy Pistol' })).toThrow(/empty/)
+    const boxes = s.pc.inventory!.find(i => i.itemId === 'ammo-pistol')!.qty
+    s = run(s, { type: 'combat.reload' }).state
+    expect(s.pc.weapons.find(w => w.name === 'Heavy Pistol')!.loaded).toBe(8)
+    expect(s.pc.inventory!.find(i => i.itemId === 'ammo-pistol')?.qty ?? 0).toBe(boxes - 1)
+  })
+  it('autofire and suppressive fire need an autofire weapon and 10 rounds', () => {
+    let s = onTurn(fight(2))
+    expect(() => run(s, { type: 'combat.autofire' })).toThrow(/autofire/)
+    s.pc.weapons.unshift({ name: 'Street SMG', skill: 'Handgun', damage: '2d6', rof: 1, class: 'smg', magazine: 30 })
+    const r = run(s, { type: 'combat.autofire' })
+    expect(r.events.some(e => e.type === 'Autofire')).toBe(true)
+    expect(r.state.pc.weapons[0]!.loaded).toBe(20)
+    const sup = run(onTurn(r.state), { type: 'combat.suppress' })
+    expect(sup.events.some(e => e.type === 'Suppressed')).toBe(true)
+  })
+  it('a frag grenade hurts the target and is used up', () => {
+    let s = onTurn(fight(3, 'street-punk', 1))
+    s.pc.inventory!.push({ id: 'g1', itemId: 'grenade-frag', name: 'Frag Grenade', kind: 'explosive', qty: 1, equipped: false })
+    const r = run(s, { type: 'combat.throw' })
+    const e = r.events.find(x => x.type === 'GrenadeThrown') as { hit: boolean }
+    expect(e).toBeDefined()
+    expect(r.state.pc.inventory!.some(i => i.id === 'g1')).toBe(false)
+    if (e.hit) expect(r.events.some(x => x.type === 'DamageDealt' && x.attacker === 'pc')).toBe(true)
+  })
+  it('a REF 8 character dodges bullets sometimes', () => {
+    let dodged = 0
+    for (let seed = 1; seed < 30; seed++) {
+      let s = createInitialState('d', seed)
+      s.pc.stats.REF = 9
+      s.pc.skills.find(k => k.name === 'Evasion')!.level = 8
+      s = run(s, { type: 'npc.spawn', template: 'street-punk', count: 2 }, { type: 'combat.start' }).state
+      for (let i = 0; i < 6 && s.combat; i++) { const r = run(s, s.pc.hp < 1 ? { type: 'combat.advance' } : { type: 'combat.cover' }); s = r.state; dodged += r.events.filter(x => x.type === 'Dodged').length }
+    }
+    expect(dodged).toBeGreaterThan(0)
   })
 })

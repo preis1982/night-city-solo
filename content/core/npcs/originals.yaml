@@ -107,8 +107,8 @@ npcs:
     EMP: 4
   hp: 30
   armor:
-    head: 7
-    body: 8
+    head: 5
+    body: 6
   skills:
     Handgun: 11
     Shoulder Arms: 10
@@ -152,8 +152,8 @@ npcs:
     EMP: 4
   hp: 30
   armor:
-    head: 7
-    body: 8
+    head: 5
+    body: 6
   skills:
     Shoulder Arms: 10
     Handgun: 10

@@ -178,7 +178,15 @@ export type Stat = typeof STATS[number]
 export interface PcSkill { name: string, stat: Stat, level: number }
 
 export type WeaponClass = 'handgun' | 'smg' | 'shotgun' | 'rifle' | 'melee' | 'brawl'
-export interface Weapon { name: string, skill: string, damage: string, rof: number, class?: WeaponClass, notes?: string }
+export interface Weapon {
+  name: string, skill: string, damage: string, rof: number, class?: WeaponClass, notes?: string
+  /** rounds per magazine (guns); missing = the class default */
+  magazine?: number
+  /** rounds left in the magazine (the player's guns only) */
+  loaded?: number
+  /** loaded with armor-piercing rounds: armor counts half */
+  ap?: boolean
+}
 
 /** Distance from the player character. Combat is solo-centric: only PC↔NPC distance matters. */
 export const RANGE_BANDS = ['melee', 'close', 'medium', 'far'] as const
@@ -190,6 +198,8 @@ export interface Combatant {
   initiative: number
   band: RangeBand
   cover: boolean
+  /** pinned down by suppressive fire or a flashbang: loses their next attack */
+  pinned?: boolean
   /** times this combatant already asked the oracle about fleeing / backup */
   checkedFlee?: boolean
   calledBackup?: boolean
@@ -363,6 +373,13 @@ export type GameEvent =
   | { type: 'NpcFled', id: string, name: string }
   | { type: 'DeathSave', roll: number, target: number, survived: boolean }
   | { type: 'CombatEnded', outcome: 'victory' | 'fled' | 'defeat' | 'ended' }
+  | { type: 'Reloaded', weapon: string, ammo: string, ap: boolean }
+  | { type: 'OutOfAmmo', weapon: string }
+  | { type: 'Autofire', weapon: string, target: string, targetName: string, total: number, dv: number, hit: boolean, multiplier: number }
+  | { type: 'Suppressed', weapon: string, pinned: string[], held: string[] }
+  | { type: 'GrenadeThrown', item: string, target: string, targetName: string, hit: boolean, total: number, dv: number, caught: string[] }
+  | { type: 'Pinned', id: string, name: string }
+  | { type: 'Dodged', id: string, name: string, total: number }
   | { type: 'TakenOut', fate: 'finished' | 'robbed' | 'captured', by: string, lost: string[], threadId?: string }
   | { type: 'GearRecovered', items: string[] }
   | { type: 'InjuryAdded', id: string, name: string }
