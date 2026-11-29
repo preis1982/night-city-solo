@@ -167,3 +167,38 @@ describe('faction clocks', () => {
     expect(s.factions[0]!.clock!.filled).toBe(2)
   })
 })
+
+describe('the city: time, travel, contacts', () => {
+  const town = () => {
+    let { state: s } = run(createInitialState('c', 3),
+      { type: 'location.add', name: 'Bar', district: 'Watson', enter: true },
+      { type: 'location.add', name: 'Clinic', district: 'Heywood' })
+    return s
+  }
+  it('closing scenes moves the clock; resting wakes you in the morning; shops close at night', () => {
+    let s = town()
+    s = run(s, { type: 'location.vendor', id: s.locations[0]!.id, vendor: 'general' }, { type: 'time.set', time: 'evening' }, { type: 'scene.open', title: 'a' }, { type: 'scene.close', chaosDelta: 0 }).state
+    expect(s.time).toBe('night')
+    expect(() => run(s, { type: 'item.buy', itemId: 'stim', qty: 1 })).toThrow(/night/)
+    s = run(s, { type: 'rest', days: 1 }).state
+    expect(s.time).toBe('morning')
+    expect(() => run(s, { type: 'item.buy', itemId: 'stim', qty: 1 })).not.toThrow()
+  })
+  it('crossing districts costs a cab fare unless you own wheels', () => {
+    let s = town()
+    const eb = s.pc.eddies!
+    s = run(s, { type: 'location.enter', id: s.locations[1]!.id }).state
+    expect(s.pc.eddies).toBe(eb - 25)
+    s.pc.inventory!.push({ id: 'v', itemId: 'veh-moto', name: 'Street Bike', kind: 'gear', qty: 1, equipped: false })
+    s = run(s, { type: 'location.enter', id: s.locations[0]!.id }).state
+    expect(s.pc.eddies).toBe(eb - 25)
+  })
+  it('contacts: one call a day; a favour cools the heat but costs goodwill', () => {
+    let { state: s } = run(createInitialState('c', 3), { type: 'npc.add', name: 'Doc', attitude: 'friendly' })
+    s.heat = { cops: 5 }
+    s = run(s, { type: 'contact.call', id: s.npcs[0]!.id, ask: 'favor' }).state
+    expect(s.heat.cops).toBe(3)
+    expect(s.npcs[0]!.attitude).toBe('neutral')
+    expect(() => run(s, { type: 'contact.call', id: s.npcs[0]!.id, ask: 'info' })).toThrow()
+  })
+})

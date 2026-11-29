@@ -72,8 +72,8 @@ export const alertLevel = (alert: number): AlertLevel => [...ALERT_LEVELS].rever
 export const alertDv = (alert: number) => [...ALERT_LEVELS].reverse().find(l => alert >= l.min)!.dv
 
 /** DV for the current stage: site security + alert − cameras-down bonus (hacking itself isn't helped by it). */
-export function stageDv(inf: Infiltration, approach: Approach) {
-  return SECURITY_DV[inf.security] + alertDv(inf.alert) - (inf.camerasDown && approach !== 'hack' ? CAMERAS_DOWN_BONUS : 0)
+export function stageDv(inf: Infiltration, approach: Approach, night = false) {
+  return SECURITY_DV[inf.security] + alertDv(inf.alert) - (inf.camerasDown && approach !== 'hack' ? CAMERAS_DOWN_BONUS : 0) - (night && (approach === 'sneak' || approach === 'climb') ? 2 : 0)
 }
 
 /** Where the objective sits: next to the map feature it mentions (e.g. "office"), else the far end of the map. */

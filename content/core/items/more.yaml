@@ -52,3 +52,8 @@ items:
   - { id: cw-muscle-lace, name: Muscle Lace, kind: cyberware, price: 2200, availability: specialist, description: "Synthetic fibre woven into the muscle. +2 Brawling and Melee Weapon.", cyber: { humanity: 2d6, skills: [{ skill: Brawling, value: 2 }, { skill: Melee Weapon, value: 2 }] } }
   - { id: cw-skill-chip-locks, name: "Skill Chip: Locks", kind: cyberware, price: 300, availability: everywhere, description: "Plug-in reflexes for tumblers and pins. +2 Pick Lock. Needs Neural Jacks.", cyber: { humanity: "1d6-2", requires: cw-neural-jacks, skills: [{ skill: Pick Lock, value: 2 }] } }
   - { id: cw-skill-chip-drive, name: "Skill Chip: Wheelman", kind: cyberware, price: 300, availability: everywhere, description: "A dead stunt driver's instincts. +2 Driving. Needs Neural Jacks.", cyber: { humanity: "1d6-2", requires: cw-neural-jacks, skills: [{ skill: Driving, value: 2 }] } }
+
+  # --- vehicles (owning one makes crossing districts free) ---
+  - { id: veh-moto, name: Street Bike, kind: gear, price: 3000, availability: street, description: "Fast, loud, fits through traffic. Cross the city for free." }
+  - { id: veh-car, name: Used Sedan, kind: gear, price: 6000, availability: everywhere, description: "Four doors, bad paint, a trunk for anything. Cross the city for free." }
+  - { id: veh-armored, name: Armored Van, kind: gear, price: 15000, availability: rare, description: "Bulletproof glass and a ram plate. Cross the city for free, discreetly." }

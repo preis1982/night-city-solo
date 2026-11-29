@@ -15,6 +15,7 @@ import { createWorld, enterLocation, findLocation, WorldInputSchema } from './wo
 import { buildCharacter, CharacterInputSchema } from './chargen'
 import { netAct, NetError, startNetrun } from './netrun'
 import { heatFromEvents, heatTrouble } from './heat'
+import { advancePhase, callContact, ContactError, isNight, phaseOf, travelCost } from './city'
 import { clocksFromEvents } from './clocks'
 import { acceptGig, changeRep, GigError, postBoard, settleGig } from './gigs'
 import { deadEnd, applyPlan, arrivedAt, attemptPath, checkDeadlines, improvise, markStepDone, resolvePendingFights, ThreadError, ThreadPlanSchema, type ThreadDeps } from './threads'
@@ -149,6 +150,8 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('thread.improvise'), id: z.string(), stepId: z.string().optional(), text: z.string().min(1).max(200), skill: z.string().min(1).max(40), difficulty: z.enum(Object.keys(DIFFICULTY_DV) as [Difficulty, ...Difficulty[]]) }),
   z.object({ type: z.literal('thread.planFailed'), id: z.string() }),
   z.object({ type: z.literal('gig.board') }),
+  z.object({ type: z.literal('contact.call'), id: z.string(), ask: z.enum(['info', 'favor']), threadId: z.string().optional() }),
+  z.object({ type: z.literal('time.set'), time: z.enum(['morning', 'day', 'evening', 'night']) }),
   z.object({ type: z.literal('crew.hire'), template: TableId, days: z.number().int().min(1).max(14).default(1) }),
   z.object({ type: z.literal('crew.recruit'), id: z.string() }),
   z.object({ type: z.literal('crew.dismiss'), id: z.string() }),
@@ -247,7 +250,7 @@ export function dispatch(prev: GameState, action: Action, content: ContentRegist
   }
   catch (e) {
     if (e instanceof ActionError) throw e
-    if (e instanceof CombatError || e instanceof HealError || e instanceof EconomyError || e instanceof CyberError || e instanceof ThreadError || e instanceof GigError || e instanceof NetError) throw new ActionError(e.message)
+    if (e instanceof CombatError || e instanceof HealError || e instanceof EconomyError || e instanceof CyberError || e instanceof ThreadError || e instanceof GigError || e instanceof NetError || e instanceof ContactError) throw new ActionError(e.message)
     // content errors (unknown table etc.) are the caller's problem, not a crash
     throw new ActionError((e as Error).message)
   }
@@ -382,7 +385,7 @@ function endStealthTurn(ctx: Ctx, skipDetection = false) {
     if (seenBy.length) {
       const g = seenBy[0]!
       const close = distance(map.tokens[g]!, pc) <= 2
-      const dv = stageDv(inf, 'sneak') + (close ? 2 : 0) + (seenBy.length - 1)
+      const dv = stageDv(inf, 'sneak', isNight(ctx.s)) + (close ? 2 : 0) + (seenBy.length - 1)
       const c = pcCheck(healCtx(ctx), 'Stealth', { dv, reason: `staying unseen by ${nameOf(ctx)(g)}` })
       const b2 = inf.alert
       const spotted = !c.success && (c.crit === 'failure' || c.margin <= -5)
@@ -606,6 +609,7 @@ const handlers: Handlers = {
     rest(healCtx(ctx), a.days, repairArmor)
     if (a.therapy) therapy(econCtx(ctx) as CyberCtx, a.days)
     chargeRent(ec, from, addDays(from, a.days))
+    if (ctx.s.time !== 'morning') { const from = phaseOf(ctx.s); ctx.s.time = 'morning'; ctx.events.push({ type: 'TimeChanged', from, to: 'morning', reason: 'you wake up' }) }
   },
   'cyber.remove': (ctx, a) => removeImplant(econCtx(ctx) as CyberCtx, a.id),
   'cyber.install': (ctx, a) => install(econCtx(ctx) as CyberCtx, a.itemId),
@@ -698,6 +702,7 @@ const handlers: Handlers = {
   },
 
   'scene.close': (ctx, a) => {
+    advancePhase(ctx.s, ctx.events, 1, 'the scene is over')
     const scene = ctx.s.scene
     if (!scene) throw new ActionError('No open scene')
     scene.closedAtTurn = ctx.s.turn
@@ -727,6 +732,7 @@ const handlers: Handlers = {
   'location.enter': (ctx, a) => {
     if (!findLocation(ctx.s, a.id)) throw new ActionError(`No location ${a.id}`)
     const moved = ctx.s.locationId !== a.id
+    if (moved) travelCost(ctx.s, a.id, ctx.events)
     enterLocation(ctx, a.id)
     if (moved) { mapForArrival(ctx, a.id); arrivedAt(ctx, threadDeps(ctx), a.id) }
   },
@@ -897,6 +903,8 @@ const handlers: Handlers = {
       return `turrets open up on ${foe.name}: ${loss} damage${foe.hp < 1 ? ', down' : ''}`
     },
   }, a.action),
+  'contact.call': (ctx, a) => callContact(ctx.s, ctx.rng, ctx.events, a.id, a.ask, a.threadId, (q, hint) => combatCtx(ctx).ask(q, hint)),
+  'time.set': (ctx, a) => { const from = phaseOf(ctx.s); ctx.s.time = a.time; ctx.events.push({ type: 'TimeChanged', from, to: a.time, reason: 'set by hand' }) },
   'crew.hire': (ctx, a) => {
     if (ctx.s.combat) throw new ActionError('Not in the middle of a fight')
     if ((ctx.s.crew ?? []).length >= MAX_CREW) throw new ActionError(`A crew of ${MAX_CREW} is all you can keep track of`)
@@ -1036,7 +1044,7 @@ const handlers: Handlers = {
       changeMoney(econCtx(ctx), -cost, 'bribe')
     }
     const stage = inf.stages[inf.stage]!
-    const dv = stageDv(inf, a.approach)
+    const dv = stageDv(inf, a.approach, isNight(ctx.s))
     const c = pcCheck(healCtx(ctx), appr.skill, { dv, reason: `${appr.label.toLowerCase()}: ${stage.title}` })
     inf.attempts += 1
     const before = inf.alert

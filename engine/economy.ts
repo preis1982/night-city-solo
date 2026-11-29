@@ -5,6 +5,7 @@ import type { Item } from './content/schema'
 import type { Rng } from './rng'
 import type { GameEvent, GameState, InventoryItem, VendorType } from './types'
 import { execStipend, fixerDiscount, techRepairFactor } from './roles'
+import { shopsClosed } from './city'
 
 export const SELL_RATE = 0.5
 export const CLINIC_COST_PER_DAY = 150
@@ -39,6 +40,7 @@ export function shopAccess(s: GameState): { vendor?: VendorType | 'anywhere', ge
   if (s.combat) return { general: false, ripperdoc: false, markup: 1, reason: 'No shopping in the middle of a fight' }
   if (s.stealth?.status === 'active') return { general: false, ripperdoc: false, markup: 1, reason: "You're sneaking: no shopping now" }
   if (s.netrun?.status === 'active') return { general: false, ripperdoc: false, markup: 1, reason: "You're jacked in: jack out first" }
+  if (shopsClosed(s)) return { general: false, ripperdoc: false, markup: 1, reason: 'Closed for the night (black markets never close)', place: s.locations.find(l => l.id === s.locationId)?.name }
   if (!s.locationId) return { vendor: 'anywhere', general: true, ripperdoc: true, markup: 1 }
   const here = s.locations.find(l => l.id === s.locationId)
   const v = here?.vendor

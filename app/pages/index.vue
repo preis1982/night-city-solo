@@ -398,6 +398,7 @@ onMounted(async () => {
         <button :class="{ on: view === 'journal' }" @click="view = 'journal'">Journal</button>
       </div>
       <div v-if="mode.label" class="modebadge" :title="mode.detail">{{ mode.label }} <span>{{ mode.detail }}</span></div>
+      <div v-if="state" class="clocktime" :title="`${state.date}: closing a scene moves time on; resting wakes you in the morning`">{{ ({ morning: '🌅', day: '☀', evening: '🌆', night: '🌙' } as Record<string, string>)[state.time ?? 'day'] }} {{ state.time ?? 'day' }}</div>
       <div v-if="heatList.length" class="heat" :title="'Heat: who is looking for you. Lie low (rest) to cool it; a safehouse cools it faster.'">
         <span v-for="h in heatList" :key="h.who" :class="{ hot: h.value >= 7 }">🔥 {{ h.name }} {{ h.value }}</span>
       </div>
@@ -604,6 +605,10 @@ onMounted(async () => {
           <template #summary><span class="dim small sumtext">{{ state.npcs.filter(x => x.status !== 'dead').length }}</span></template>
           <div v-for="n in state.npcs.filter(x => x.status !== 'dead')" :id="`npc-${n.id}`" :key="n.id" class="item" :class="[n.tier, { focused: focusedNpc === n.id }]">
             <div class="small">{{ n.name }} <span class="dim">{{ n.templateId ? n.tier : n.role }}</span><span v-if="n.ally" class="allytag"> · crew</span>
+              <template v-if="!n.hostile && n.status === 'active' && ['friendly', 'allied'].includes(n.attitude ?? '') && !state.combat && n.lastCalled !== state.date">
+                <button class="mini recruit" :disabled="busy || thinking" title="call them: they might know something that makes a thread's current step easier (once a day)" @click="menuTurn({ text: `I call ${n.name} and ask what they know.`, actions: [{ type: 'contact.call', id: n.id, ask: 'info' }] })">ask</button>
+                <button class="mini recruit" :disabled="busy || thinking" title="ask a favour: police heat −2, but a friend will want it back (once a day)" @click="menuTurn({ text: `I call ${n.name} and ask for a favour.`, actions: [{ type: 'contact.call', id: n.id, ask: 'favor' }] })">favour</button>
+              </template>
               <button v-if="!n.ally && !n.hostile && n.status === 'active' && ['friendly', 'allied'].includes(n.attitude ?? '') && !state.combat" class="mini recruit" :disabled="busy || thinking" title="ask them to come along and watch your back" @click="menuTurn({ text: `I ask ${n.name} to come along and watch my back.`, actions: [{ type: 'crew.recruit', id: n.id }] })">recruit</button>
             </div>
             <div v-if="n.maxHp" class="hp npchp"><div class="bar" :style="{ width: `${100 * (n.hp ?? 0) / n.maxHp}%` }" /><span>{{ n.hp }}/{{ n.maxHp }}</span></div>
@@ -703,6 +708,7 @@ onMounted(async () => {
 .safetag { color: var(--green); }
 .vendorsel { padding: 1px 4px; font-size: 12px; }
 .allytag { color: var(--success); }
+.clocktime { font-size: 12px; color: var(--dim); white-space: nowrap; }
 .heat { display: flex; gap: 8px; font-size: 12px; color: var(--warn); white-space: nowrap; }
 .heat .hot { color: var(--danger); font-weight: 700; }
 .recruit { margin-left: 6px; padding: 0 6px; font-size: 11px; }

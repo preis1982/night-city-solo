@@ -169,6 +169,8 @@ export interface Npc {
   factionId?: string
   /** where they can usually be found */
   locationId?: string
+  /** the date they were last called (contacts take one call a day) */
+  lastCalled?: string
   /** on the player's side in a fight (crew) */
   ally?: boolean
   plotRole?: 'key' | 'big-bad' | 'contact' | 'minor'
@@ -331,6 +333,8 @@ export interface GameState {
   locations: Location[]
   /** where the player character currently is */
   locationId?: string
+  /** time of day: morning, day, evening, night */
+  time?: 'morning' | 'day' | 'evening' | 'night'
   /** characters who died in this campaign (the world goes on) */
   fallen?: { name: string, role: string, date: string, killedBy?: string, rep: number, turn: number }[]
   /** heat 0-10: 'cops' and faction ids */
@@ -388,6 +392,9 @@ export type GameEvent =
   | { type: 'NpcFled', id: string, name: string }
   | { type: 'DeathSave', roll: number, target: number, survived: boolean }
   | { type: 'CombatEnded', outcome: 'victory' | 'fled' | 'defeat' | 'ended' }
+  | { type: 'TimeChanged', from: string, to: string, reason: string }
+  | { type: 'Travelled', to: string, how: string, cost: number }
+  | { type: 'ContactCalled', id: string, name: string, ask: 'info' | 'favor', result: string, threadId?: string }
   | { type: 'Flatlined', name: string, killedBy?: string }
   | { type: 'Succession', fallen: string, next: string, avengeThreadId?: string }
   | { type: 'GuardsRadioed', by: string, called: string[], what: string }
