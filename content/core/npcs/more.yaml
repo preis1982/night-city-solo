@@ -1,0 +1,728 @@
+# More original enemies and story NPC combat templates for this app (CC-BY-SA 4.0). Tuned with `npm run balance`.
+npcs:
+- id: chrome-head
+  name: Chrome-Head
+  tier: mook
+  description: Gang kid who sold a kidney to pay for blades. Wants everyone to see them.
+  stats:
+    INT: 3
+    REF: 6
+    DEX: 6
+    TECH: 3
+    COOL: 4
+    WILL: 4
+    LUCK: 3
+    MOVE: 6
+    BODY: 5
+    EMP: 2
+  hp: 30
+  armor:
+    head: 2
+    body: 6
+  skills:
+    Melee Weapon: 11
+    Brawling: 9
+    Handgun: 8
+    Evasion: 8
+    Athletics: 8
+  weapons:
+  - name: Arm Blades
+    skill: Melee Weapon
+    damage: 3d6
+    rof: 2
+  - name: Light Pistol
+    skill: Handgun
+    damage: 2d6
+    rof: 2
+    magazine: 12
+  cyberware:
+  - Arm blades
+  gear: []
+  behavior:
+  - aggressive
+  - berserk_when_wounded
+  loot: '{{table:street.pockets}}'
+- id: techno-cultist
+  name: Techno-Cultist
+  tier: mook
+  description: Believes the Net is a god and you are interference. Calm, smiling, unafraid.
+  stats:
+    INT: 5
+    REF: 5
+    DEX: 5
+    TECH: 6
+    COOL: 6
+    WILL: 7
+    LUCK: 3
+    MOVE: 5
+    BODY: 4
+    EMP: 3
+  hp: 28
+  armor:
+    head: 0
+    body: 6
+  skills:
+    Melee Weapon: 9
+    Handgun: 9
+    Evasion: 7
+    Concentration: 10
+  weapons:
+  - name: Shock Baton
+    skill: Melee Weapon
+    damage: 2d6
+    rof: 2
+  - name: Light Pistol
+    skill: Handgun
+    damage: 2d6
+    rof: 2
+    magazine: 12
+  cyberware: []
+  gear: []
+  behavior:
+  - never_flees
+  - fights_in_groups
+  loot: '{{table:street.pockets}}'
+- id: smuggler
+  name: Smuggler
+  tier: mook
+  description: Moves crates nobody asks about. Fights only when cornered, runs the moment it goes bad.
+  stats:
+    INT: 5
+    REF: 6
+    DEX: 6
+    TECH: 5
+    COOL: 5
+    WILL: 4
+    LUCK: 4
+    MOVE: 6
+    BODY: 5
+    EMP: 4
+  hp: 25
+  armor:
+    head: 0
+    body: 7
+  skills:
+    Shoulder Arms: 10
+    Handgun: 9
+    Evasion: 8
+    Driving: 9
+  weapons:
+  - name: Shotgun
+    skill: Shoulder Arms
+    damage: 5d6
+    rof: 1
+    magazine: 4
+  - name: Knife
+    skill: Melee Weapon
+    damage: 1d6
+    rof: 2
+  cyberware: []
+  gear: []
+  behavior:
+  - flees_when_seriously_wounded
+  - uses_cover
+  loot: '{{table:street.pockets}}'
+- id: beat-cop
+  name: Beat Cop
+  tier: mook
+  description: Underpaid, overworked, armored. Would rather write you up than shoot you, but will shoot.
+  stats:
+    INT: 5
+    REF: 6
+    DEX: 5
+    TECH: 4
+    COOL: 5
+    WILL: 5
+    LUCK: 4
+    MOVE: 5
+    BODY: 5
+    EMP: 4
+  hp: 30
+  armor:
+    head: 7
+    body: 8
+  skills:
+    Handgun: 10
+    Shoulder Arms: 9
+    Brawling: 8
+    Evasion: 8
+    Perception: 8
+  weapons:
+  - name: Heavy Pistol
+    skill: Handgun
+    damage: 3d6
+    rof: 2
+    magazine: 8
+  - name: Shock Baton
+    skill: Melee Weapon
+    damage: 2d6
+    rof: 2
+  cyberware: []
+  gear: []
+  behavior:
+  - uses_cover
+  - calls_backup
+  - arrests
+  loot: '{{table:street.pockets}}'
+- id: nomad-raider
+  name: Nomad Raider
+  tier: mook
+  description: Outrider from a road clan that has gone bad. Lives on the highway, fights from behind vehicles.
+  stats:
+    INT: 4
+    REF: 6
+    DEX: 6
+    TECH: 5
+    COOL: 5
+    WILL: 5
+    LUCK: 4
+    MOVE: 7
+    BODY: 6
+    EMP: 3
+  hp: 30
+  armor:
+    head: 4
+    body: 8
+  skills:
+    Shoulder Arms: 10
+    Handgun: 9
+    Melee Weapon: 9
+    Driving: 11
+    Evasion: 8
+  weapons:
+  - name: Shotgun
+    skill: Shoulder Arms
+    damage: 5d6
+    rof: 1
+    magazine: 4
+  - name: Knife
+    skill: Melee Weapon
+    damage: 1d6
+    rof: 2
+  cyberware: []
+  gear: []
+  behavior:
+  - uses_cover
+  - flees_when_seriously_wounded
+  loot: '{{table:street.pockets}}'
+- id: security-drone
+  name: Security Drone
+  tier: mook
+  description: A hovering gun on rotors. Never tired, never bribed, never scared.
+  stats:
+    INT: 3
+    REF: 7
+    DEX: 6
+    TECH: 0
+    COOL: 10
+    WILL: 10
+    LUCK: 0
+    MOVE: 8
+    BODY: 4
+    EMP: 0
+  hp: 25
+  armor:
+    head: 10
+    body: 10
+  skills:
+    Handgun: 10
+    Perception: 10
+    Evasion: 6
+  weapons:
+  - name: Mounted SMG
+    skill: Handgun
+    damage: 3d6
+    rof: 2
+    magazine: 40
+  cyberware: []
+  gear: []
+  behavior:
+  - never_flees
+  - machine
+  - executes
+  loot: ''
+- id: bouncer
+  name: Bouncer
+  tier: mook
+  description: A wall in a suit. Throws you out first, asks questions never.
+  stats:
+    INT: 4
+    REF: 5
+    DEX: 6
+    TECH: 3
+    COOL: 6
+    WILL: 6
+    LUCK: 3
+    MOVE: 5
+    BODY: 8
+    EMP: 3
+  hp: 35
+  armor:
+    head: 0
+    body: 7
+  skills:
+    Brawling: 11
+    Melee Weapon: 10
+    Handgun: 8
+    Evasion: 8
+    Intimidation: 10
+  weapons:
+  - name: Power Fists
+    skill: Brawling
+    damage: 3d6
+    rof: 1
+  - name: Heavy Pistol
+    skill: Handgun
+    damage: 3d6
+    rof: 2
+    magazine: 8
+  cyberware: []
+  gear: []
+  behavior:
+  - aggressive
+  loot: '{{table:street.pockets}}'
+- id: swat-officer
+  name: Tactical Officer
+  tier: lieutenant
+  description: Full plate, a rifle and a squad on the radio. The city sends them when beat cops fail.
+  stats:
+    INT: 5
+    REF: 7
+    DEX: 6
+    TECH: 4
+    COOL: 6
+    WILL: 6
+    LUCK: 4
+    MOVE: 6
+    BODY: 6
+    EMP: 4
+  hp: 35
+  armor:
+    head: 10
+    body: 10
+  skills:
+    Shoulder Arms: 12
+    Handgun: 12
+    Brawling: 10
+    Evasion: 10
+    Tactics: 11
+  weapons:
+  - name: Assault Rifle
+    skill: Shoulder Arms
+    damage: 5d6
+    rof: 1
+    magazine: 25
+    notes: Autofire capable
+  - name: Heavy Pistol
+    skill: Handgun
+    damage: 3d6
+    rof: 2
+    magazine: 8
+  cyberware: []
+  gear: []
+  behavior:
+  - uses_cover
+  - calls_backup
+  - arrests
+  - never_flees
+  loot: '{{table:street.pockets}}'
+- id: corp-netrunner
+  name: Corp Netrunner
+  tier: lieutenant
+  description: 'Jacked into the building, fighting through it: turrets, doors, your optics.'
+  stats:
+    INT: 8
+    REF: 6
+    DEX: 5
+    TECH: 7
+    COOL: 6
+    WILL: 5
+    LUCK: 4
+    MOVE: 5
+    BODY: 4
+    EMP: 4
+  hp: 35
+  armor:
+    head: 4
+    body: 7
+  skills:
+    Handgun: 10
+    Evasion: 9
+    Interface: 13
+    Electronics/Security Tech: 12
+  weapons:
+  - name: Light Pistol
+    skill: Handgun
+    damage: 2d6
+    rof: 2
+    magazine: 12
+  cyberware: []
+  gear: []
+  behavior:
+  - avoids_melee
+  - hacks_cameras_and_turrets
+  - arrests
+  loot: '{{table:street.pockets}}'
+- id: bodyguard
+  name: Bodyguard
+  tier: lieutenant
+  description: Paid to take the bullet. Very good at making sure it doesn't come to that.
+  stats:
+    INT: 6
+    REF: 7
+    DEX: 7
+    TECH: 4
+    COOL: 7
+    WILL: 6
+    LUCK: 4
+    MOVE: 6
+    BODY: 6
+    EMP: 4
+  hp: 40
+  armor:
+    head: 9
+    body: 10
+  skills:
+    Handgun: 13
+    Brawling: 12
+    Melee Weapon: 11
+    Evasion: 11
+    Perception: 11
+  weapons:
+  - name: Very Heavy Pistol
+    skill: Handgun
+    damage: 4d6
+    rof: 1
+    magazine: 8
+  - name: Fists
+    skill: Brawling
+    damage: 1d6
+    rof: 2
+  cyberware: []
+  gear: []
+  behavior:
+  - uses_cover
+  - protects
+  loot: '{{table:street.pockets}}'
+- id: gang-boss
+  name: Gang Boss
+  tier: miniboss
+  description: Runs a few blocks by being the most frightening person on them. Never alone.
+  stats:
+    INT: 6
+    REF: 7
+    DEX: 7
+    TECH: 4
+    COOL: 8
+    WILL: 7
+    LUCK: 6
+    MOVE: 6
+    BODY: 7
+    EMP: 3
+  hp: 50
+  armor:
+    head: 11
+    body: 12
+  skills:
+    Handgun: 15
+    Shoulder Arms: 13
+    Melee Weapon: 14
+    Brawling: 12
+    Evasion: 12
+    Intimidation: 14
+  weapons:
+  - name: Very Heavy Pistol
+    skill: Handgun
+    damage: 4d6
+    rof: 1
+    magazine: 8
+  - name: Heavy Blade
+    skill: Melee Weapon
+    damage: 3d6
+    rof: 1
+  cyberware:
+  - Pain filter
+  gear: []
+  behavior:
+  - leads
+  - calls_backup
+  - executes
+  loot: '{{table:street.pockets}}'
+- id: heavy-drone
+  name: Heavy Drone
+  tier: miniboss
+  description: Tracked chassis, mounted machine gun, a corp logo on the armor. Stairs are its only weakness.
+  stats:
+    INT: 3
+    REF: 6
+    DEX: 4
+    TECH: 0
+    COOL: 10
+    WILL: 10
+    LUCK: 0
+    MOVE: 4
+    BODY: 10
+    EMP: 0
+  hp: 55
+  armor:
+    head: 13
+    body: 13
+  skills:
+    Heavy Weapons: 13
+    Perception: 11
+  weapons:
+  - name: Mounted Machine Gun
+    skill: Heavy Weapons
+    damage: 5d6
+    rof: 1
+    magazine: 60
+  cyberware: []
+  gear: []
+  behavior:
+  - never_flees
+  - machine
+  - executes
+  loot: ''
+- id: black-ops
+  name: Black-Ops Operator
+  tier: boss
+  description: Corp ghost with military chrome and no name. If you see one, there are three you didn't.
+  stats:
+    INT: 7
+    REF: 8
+    DEX: 8
+    TECH: 5
+    COOL: 8
+    WILL: 7
+    LUCK: 6
+    MOVE: 7
+    BODY: 7
+    EMP: 2
+  hp: 50
+  armor:
+    head: 12
+    body: 12
+  skills:
+    Shoulder Arms: 15
+    Handgun: 15
+    Melee Weapon: 14
+    Brawling: 13
+    Evasion: 14
+    Stealth: 14
+    Tactics: 13
+  weapons:
+  - name: Assault Rifle
+    skill: Shoulder Arms
+    damage: 5d6
+    rof: 1
+    magazine: 25
+    notes: Autofire capable
+  - name: Heavy Pistol
+    skill: Handgun
+    damage: 3d6
+    rof: 2
+    magazine: 8
+  - name: Arm Blades
+    skill: Melee Weapon
+    damage: 3d6
+    rof: 2
+  cyberware:
+  - Reflex wiring
+  - Dermal mesh
+  gear: []
+  behavior:
+  - uses_cover
+  - flanks
+  - executes
+  - never_flees
+  loot: '{{table:street.pockets}}'
+- id: cult-prophet
+  name: Cult Prophet
+  tier: boss
+  description: Speaks for the god in the Net. Their chrome hums. Their followers die smiling for them.
+  stats:
+    INT: 8
+    REF: 7
+    DEX: 7
+    TECH: 7
+    COOL: 9
+    WILL: 9
+    LUCK: 6
+    MOVE: 6
+    BODY: 6
+    EMP: 1
+  hp: 50
+  armor:
+    head: 11
+    body: 12
+  skills:
+    Handgun: 14
+    Melee Weapon: 15
+    Evasion: 13
+    Persuasion: 15
+    Interface: 13
+  weapons:
+  - name: Very Heavy Pistol
+    skill: Handgun
+    damage: 4d6
+    rof: 1
+    magazine: 8
+  - name: Arm Blades
+    skill: Melee Weapon
+    damage: 3d6
+    rof: 2
+  cyberware:
+  - Arm blades
+  - Neural link
+  gear: []
+  behavior:
+  - never_flees
+  - leads
+  - executes
+  loot: '{{table:street.pockets}}'
+- id: fixer
+  name: Fixer (in a fight)
+  tier: mook
+  description: A dealmaker. Carries a gun mostly as an argument.
+  stats:
+    INT: 7
+    REF: 5
+    DEX: 5
+    TECH: 4
+    COOL: 7
+    WILL: 5
+    LUCK: 6
+    MOVE: 5
+    BODY: 4
+    EMP: 6
+  hp: 25
+  armor:
+    head: 0
+    body: 7
+  skills:
+    Handgun: 9
+    Evasion: 7
+    Persuasion: 13
+  weapons:
+  - name: Heavy Pistol
+    skill: Handgun
+    damage: 3d6
+    rof: 2
+    magazine: 8
+  cyberware: []
+  gear: []
+  behavior:
+  - flees_when_seriously_wounded
+  - calls_backup
+  loot: ''
+- id: ripperdoc
+  name: Ripperdoc (in a fight)
+  tier: mook
+  description: Steady hands, a scalpel, and a shotgun under the operating table.
+  stats:
+    INT: 7
+    REF: 5
+    DEX: 6
+    TECH: 8
+    COOL: 5
+    WILL: 5
+    LUCK: 4
+    MOVE: 4
+    BODY: 5
+    EMP: 5
+  hp: 25
+  armor:
+    head: 0
+    body: 4
+  skills:
+    Shoulder Arms: 9
+    Melee Weapon: 9
+    Evasion: 7
+    Cybertech: 14
+  weapons:
+  - name: Shotgun
+    skill: Shoulder Arms
+    damage: 5d6
+    rof: 1
+    magazine: 4
+  - name: Knife
+    skill: Melee Weapon
+    damage: 1d6
+    rof: 2
+  cyberware: []
+  gear: []
+  behavior:
+  - flees_when_seriously_wounded
+  loot: ''
+- id: bartender
+  name: Bartender (in a fight)
+  tier: mook
+  description: Has seen every kind of trouble and keeps a bat for most of them.
+  stats:
+    INT: 5
+    REF: 5
+    DEX: 5
+    TECH: 3
+    COOL: 6
+    WILL: 5
+    LUCK: 4
+    MOVE: 5
+    BODY: 6
+    EMP: 5
+  hp: 30
+  armor:
+    head: 0
+    body: 4
+  skills:
+    Melee Weapon: 9
+    Shoulder Arms: 8
+    Brawling: 9
+    Evasion: 6
+  weapons:
+  - name: Shotgun
+    skill: Shoulder Arms
+    damage: 5d6
+    rof: 1
+    magazine: 4
+  - name: Fists
+    skill: Brawling
+    damage: 1d6
+    rof: 2
+  cyberware: []
+  gear: []
+  behavior:
+  - flees_when_seriously_wounded
+  loot: ''
+- id: info-broker
+  name: Info Broker (in a fight)
+  tier: mook
+  description: Knows everything about everyone. Fighting is not one of the things.
+  stats:
+    INT: 8
+    REF: 4
+    DEX: 4
+    TECH: 5
+    COOL: 6
+    WILL: 4
+    LUCK: 5
+    MOVE: 4
+    BODY: 3
+    EMP: 6
+  hp: 20
+  armor:
+    head: 0
+    body: 0
+  skills:
+    Handgun: 6
+    Evasion: 6
+  weapons:
+  - name: Light Pistol
+    skill: Handgun
+    damage: 2d6
+    rof: 2
+    magazine: 12
+  cyberware: []
+  gear: []
+  behavior:
+  - flees_when_seriously_wounded
+  loot: ''

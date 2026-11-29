@@ -13,6 +13,7 @@ export const COMMON_SKILLS: Record<string, Stat> = {
   'Acting': 'COOL', 'Bribery': 'COOL', 'Interrogation': 'COOL', 'Intimidation': 'COOL', 'Persuasion': 'COOL',
   'Streetwise': 'COOL', 'Trading': 'COOL', 'Wardrobe & Style': 'COOL', 'Personal Grooming': 'COOL',
   'Conversation': 'EMP', 'Human Perception': 'EMP',
+  'Interface': 'INT',
   'Basic Tech': 'TECH', 'Cybertech': 'TECH', 'Electronics/Security Tech': 'TECH', 'First Aid': 'TECH',
   'Forgery': 'TECH', 'Pick Lock': 'TECH', 'Pick Pocket': 'TECH', 'Weaponstech': 'TECH', 'Demolitions': 'TECH',
   'Land Vehicle Tech': 'TECH', 'Paramedic': 'TECH', 'Photography/Film': 'TECH',

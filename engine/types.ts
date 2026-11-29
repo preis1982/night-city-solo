@@ -111,12 +111,16 @@ export interface Location {
   /** a safehouse: somewhere the character can lie low (shown as a mode in the UI, told to the GM) */
   safe?: boolean
   /** who sells here: gear/ammo/consumables, cyberware installs, or both */
-  vendor?: 'general' | 'ripperdoc' | 'both'
+  vendor?: VendorType
   /** how the GM described this place for the map builder (kept so we can rebuild with a new seed) */
   mapSpec?: import('./mapbuild').LayoutSpec
   /** the saved layout: walls and props, reused on every visit */
   mapLayout?: import('./mapbuild').SavedLayout
 }
+
+/** who sells what: general store, gun shop, black market (anything, at a markup), ripperdoc (chrome + medical), or both general and ripperdoc */
+export type VendorType = 'general' | 'gunshop' | 'blackmarket' | 'ripperdoc' | 'both'
+export const VENDOR_TYPES: VendorType[] = ['general', 'gunshop', 'blackmarket', 'ripperdoc', 'both']
 
 export interface World {
   premise: string
@@ -211,6 +215,8 @@ export interface PlayerCharacter {
   ip?: number
   humanity?: number
   cyberware?: { id: string, itemId?: string, name: string }[]
+  /** drugs in the system: bonus to some skills during one scene ("*" = every check) */
+  buffs?: { name: string, skills: string[], value: number, scene: number, crash: number }[]
   /** weapons taken when captured, returned by the "get your gear back" step */
   confiscated?: Weapon[]
   lifestyle?: { name: string, rent: number }
@@ -222,7 +228,7 @@ export interface InventoryItem {
   /** catalog id, if it came from the item catalog */
   itemId?: string
   name: string
-  kind: 'weapon' | 'armor' | 'ammo' | 'gear' | 'consumable' | 'loot'
+  kind: 'weapon' | 'armor' | 'ammo' | 'gear' | 'consumable' | 'loot' | 'explosive'
   qty: number
   equipped: boolean
 }
@@ -366,7 +372,10 @@ export type GameEvent =
   | { type: 'LocationAdded', id: string, name: string }
   | { type: 'LocationNoted', id: string, name: string, note: string }
   | { type: 'SafehouseSet', id: string, name: string, safe: boolean }
-  | { type: 'VendorSet', id: string, name: string, vendor: 'general' | 'ripperdoc' | 'both' | null }
+  | { type: 'VendorSet', id: string, name: string, vendor: VendorType | null }
+  | { type: 'DrugTaken', name: string, skills: string[], value: number, habit: boolean }
+  | { type: 'DrugCrash', name: string, penalty: number }
+  | { type: 'CyberRemoved', name: string, refund: number }
   | { type: 'NpcMet', id: string, name: string }
   | { type: 'NpcUpdated', id: string, name: string, changes: string[] }
   | { type: 'FactionUpdated', id: string, name: string, changes: string[] }

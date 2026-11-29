@@ -3,7 +3,7 @@ import { roll } from './dice'
 import type { ContentRegistry } from './content/registry'
 import type { Item } from './content/schema'
 import type { Rng } from './rng'
-import type { GameEvent, GameState, InventoryItem } from './types'
+import type { GameEvent, GameState, InventoryItem, VendorType } from './types'
 import { execStipend, fixerDiscount, techRepairFactor } from './roles'
 
 export const SELL_RATE = 0.5
@@ -14,24 +14,47 @@ export const DEFAULT_LIFESTYLE = { name: 'Cube hotel', rent: 500 }
 
 export class EconomyError extends Error {}
 
+const AVAIL = ['everywhere', 'street', 'specialist', 'rare'] as const
+export const BLACK_MARKET_MARKUP = 1.25
+
+/** Does this kind of vendor stock this item? ('anywhere' = a campaign that doesn't track places) */
+export function sells(v: VendorType | 'anywhere' | undefined, item: Item): boolean {
+  if (!v || item.kind === 'loot') return false
+  if (v === 'anywhere') return true
+  if (v === 'both') return sells('general', item) || sells('ripperdoc', item)
+  // ripperdocs: chrome and medical supplies (no street drugs, no guns)
+  if (v === 'ripperdoc') return item.kind === 'cyberware' || (item.kind === 'consumable' && !item.drug)
+  if (item.kind === 'cyberware') return false
+  const a = AVAIL.indexOf(item.availability)
+  if (v === 'general') return (['consumable', 'gear', 'ammo'].includes(item.kind) && a <= 1) || (['weapon', 'armor'].includes(item.kind) && a === 0)
+  if (v === 'gunshop') return ['weapon', 'armor', 'ammo', 'explosive'].includes(item.kind) && a <= 2
+  return true // black market: anything but chrome, even the rare stuff
+}
+
 /**
  * Where can the character buy things right now? Not mid-fight, not while sneaking.
- * If the campaign tracks places, the current place needs the right vendor; campaigns without places can shop anywhere.
+ * If the campaign tracks places, the current place needs a vendor; campaigns without places can shop anywhere.
  */
-export function shopAccess(s: GameState): { general: boolean, ripperdoc: boolean, reason?: string, place?: string } {
-  if (s.combat) return { general: false, ripperdoc: false, reason: 'No shopping in the middle of a fight' }
-  if (s.stealth?.status === 'active') return { general: false, ripperdoc: false, reason: "You're sneaking: no shopping now" }
-  if (!s.locationId) return { general: true, ripperdoc: true }
+export function shopAccess(s: GameState): { vendor?: VendorType | 'anywhere', general: boolean, ripperdoc: boolean, markup: number, reason?: string, place?: string } {
+  if (s.combat) return { general: false, ripperdoc: false, markup: 1, reason: 'No shopping in the middle of a fight' }
+  if (s.stealth?.status === 'active') return { general: false, ripperdoc: false, markup: 1, reason: "You're sneaking: no shopping now" }
+  if (!s.locationId) return { vendor: 'anywhere', general: true, ripperdoc: true, markup: 1 }
   const here = s.locations.find(l => l.id === s.locationId)
   const v = here?.vendor
   return {
-    general: v === 'general' || v === 'both',
+    vendor: v,
+    general: !!v && v !== 'ripperdoc',
     ripperdoc: v === 'ripperdoc' || v === 'both',
+    markup: v === 'blackmarket' ? BLACK_MARKET_MARKUP : 1,
     place: here?.name,
     reason: v ? undefined : `Nobody sells anything at ${here?.name ?? 'this place'}: find a shop, a market or a ripperdoc`,
   }
 }
 
+/** What an item costs here (black-market markup, Fixer discount). */
+export function priceHere(s: GameState, item: Item) {
+  return Math.round(item.price * shopAccess(s).markup * (1 - fixerDiscount(s)))
+}
 
 export interface EconCtx {
   s: GameState
@@ -83,10 +106,9 @@ export function buy(ctx: EconCtx, itemId: string, qty: number) {
   if (!item) throw new EconomyError(`Unknown item ${itemId}`)
   if (item.kind === 'cyberware') throw new EconomyError(`${item.name} has to be installed by a ripperdoc`)
   const access = shopAccess(ctx.s)
-  // a ripperdoc also sells medical consumables
-  const ok = access.general || (access.ripperdoc && item.kind === 'consumable')
-  if (!ok) throw new EconomyError(access.reason ?? `Nobody here sells ${item.name}`)
-  const cost = Math.round(item.price * qty * (1 - fixerDiscount(ctx.s)))
+  if (!access.vendor) throw new EconomyError(access.reason ?? `Nobody here sells ${item.name}`)
+  if (!sells(access.vendor, item)) throw new EconomyError(`Nobody at ${access.place ?? 'this place'} sells ${item.name}${item.availability === 'rare' ? ' (try a black market)' : ''}`)
+  const cost = priceHere(ctx.s, item) * qty
   if ((ctx.s.pc.eddies ?? 0) < cost) throw new EconomyError(`Not enough eddies: ${item.name} ×${qty} costs ${cost}eb, you have ${ctx.s.pc.eddies ?? 0}eb`)
   changeMoney(ctx, -cost, `bought ${item.name}${qty > 1 ? ` ×${qty}` : ''}`)
   gainItem(ctx, item.id, item.name, qty, 'bought')
@@ -109,6 +131,7 @@ export function useItem(ctx: EconCtx, invId: string) {
   const inv = (ctx.s.pc.inventory ?? []).find(i => i.id === invId)
   if (!inv) throw new EconomyError(`No item ${invId}`)
   const d = def(ctx, inv)
+  if (inv.kind === 'consumable' && d?.drug) return takeDrug(ctx, inv, d)
   if (inv.kind !== 'consumable' || !d?.heal) throw new EconomyError(`${inv.name} can't be used like that`)
   const pc = ctx.s.pc
   if (pc.hp < 1) throw new EconomyError(`${pc.name} is dying: stabilize first`)
@@ -117,6 +140,44 @@ export function useItem(ctx: EconCtx, invId: string) {
   const before = pc.hp
   pc.hp = Math.min(pc.maxHp, pc.hp + roll(ctx.rng, d.heal).total)
   ctx.events.push({ type: 'Healed', source: 'first aid', amount: pc.hp - before, hpAfter: pc.hp, maxHp: pc.maxHp })
+}
+
+/** A drug: bonus for the rest of this scene, then a crash in the next one. Some are habit-forming (Humanity). */
+function takeDrug(ctx: EconCtx, inv: InventoryItem, d: Item) {
+  const drug = d.drug!
+  const pc = ctx.s.pc
+  const scene = ctx.s.scene?.no ?? 0
+  pc.buffs = (pc.buffs ?? []).filter(b => !(b.name === d.name && b.scene === scene))
+  pc.buffs.push({ name: d.name, skills: drug.skills, value: drug.value, scene, crash: drug.crash })
+  loseItem(ctx, inv.id, 1, 'used')
+  const habit = drug.habit > 0 && ctx.rng.die(10) <= drug.habit
+  if (habit) pc.humanity = (pc.humanity ?? pc.stats.EMP * 10) - 1
+  ctx.events.push({ type: 'DrugTaken', name: d.name, skills: drug.skills, value: drug.value, habit })
+}
+
+/** Drug bonuses (and crashes) that apply to a skill right now. */
+export function drugBonus(s: GameState, skill: string): { value: number, from?: string } {
+  const scene = s.scene?.no ?? 0
+  let value = 0
+  const from: string[] = []
+  for (const b of s.pc.buffs ?? []) {
+    if (b.scene !== scene) continue
+    if (b.skills.includes('*') || b.skills.some(k => k.toLowerCase() === skill.toLowerCase())) { value += b.value; from.push(b.name) }
+  }
+  return { value, from: from.join(' + ') || undefined }
+}
+
+/** A new scene: highs wear off, crashes set in (for one scene). */
+export function sceneChangedForBuffs(s: GameState, events: GameEvent[], newScene: number) {
+  const next: NonNullable<GameState['pc']['buffs']> = []
+  for (const b of s.pc.buffs ?? []) {
+    if (b.scene === newScene) { next.push(b); continue }
+    if (b.value > 0 && b.crash > 0) {
+      next.push({ name: `${b.name} crash`, skills: ['*'], value: -b.crash, scene: newScene, crash: 0 })
+      events.push({ type: 'DrugCrash', name: b.name, penalty: b.crash })
+    }
+  }
+  s.pc.buffs = next
 }
 
 /** Equip armor: it replaces your current SP (the old set goes back into the bag). */

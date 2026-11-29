@@ -80,7 +80,10 @@ export function describeEvent(e: GameEvent, s?: GameState): string {
     case 'WorldCreated': return `World created: ${e.factions} factions, ${e.npcs} people, ${e.locations} places, ${e.threads} threads.`
     case 'LocationEntered': return `${e.firstVisit ? 'Arrived for the first time at' : 'Back at'} ${e.name}`
     case 'LocationAdded': return `New place: ${e.name}`
-    case 'VendorSet': return e.vendor ? `${e.name}: ${e.vendor === 'ripperdoc' ? 'a ripperdoc works here' : e.vendor === 'both' ? 'gear and a ripperdoc here' : 'you can buy gear here'}.` : `${e.name}: nobody sells anything here.`
+    case 'VendorSet': return e.vendor ? `${e.name}: ${({ ripperdoc: 'a ripperdoc works here', both: 'gear and a ripperdoc here', gunshop: 'a gun shop', blackmarket: 'a black market (anything, at a price)', general: 'you can buy gear here' } as const)[e.vendor]}.` : `${e.name}: nobody sells anything here.`
+    case 'DrugTaken': return `${e.name}: +${e.value} to ${e.skills.join(', ')} for this scene${e.habit ? ' (the habit bites: −1 Humanity)' : ''}.`
+    case 'DrugCrash': return `${e.name} wears off: −${e.penalty} to everything this scene.`
+    case 'CyberRemoved': return `${e.name} taken out${e.refund ? ` (net ${e.refund}eb)` : ''}.`
         case 'SafehouseSet': return e.safe ? `${e.name} is now a safehouse.` : `${e.name} is no longer safe.`
         case 'LocationNoted': return `${e.name}: ${e.note}`
     case 'NpcMet': return `Met ${e.name}`

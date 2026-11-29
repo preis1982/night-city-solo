@@ -95,6 +95,13 @@ export const STANDARD_MATCHUPS: Matchup[] = [
   { label: 'lieutenant + 2 punks', foes: [{ template: 'gang-lieutenant', count: 1 }, { template: 'street-punk', count: 2 }] },
   { label: 'chrome merc (miniboss)', foes: [{ template: 'chrome-merc', count: 1 }] },
   { label: 'cyberpsycho (boss)', foes: [{ template: 'cyberpsycho', count: 1 }] },
+  { label: '2 beat cops', foes: [{ template: 'beat-cop', count: 2 }] },
+  { label: '2 chrome-heads', foes: [{ template: 'chrome-head', count: 2 }] },
+  { label: '2 security drones', foes: [{ template: 'security-drone', count: 2 }] },
+  { label: 'tactical officer + beat cop', foes: [{ template: 'swat-officer', count: 1 }, { template: 'beat-cop', count: 1 }] },
+  { label: 'gang boss (miniboss)', foes: [{ template: 'gang-boss', count: 1 }] },
+  { label: 'heavy drone (miniboss)', foes: [{ template: 'heavy-drone', count: 1 }] },
+  { label: 'black-ops (boss), geared', foes: [{ template: 'black-ops', count: 1 }], pc: geared },
   { label: 'merc, geared-up Nyx', foes: [{ template: 'chrome-merc', count: 1 }], pc: geared },
   { label: 'cyberpsycho, geared-up Nyx', foes: [{ template: 'cyberpsycho', count: 1 }], pc: geared },
 ]

@@ -56,7 +56,7 @@ const mode = computed(() => {
   return { id: 'explore', label: '', detail: here.value?.name ?? '' }
 })
 const shop = computed(() => (state.value ? shopAccess(state.value) : { general: false, ripperdoc: false }))
-async function setVendor(v: 'general' | 'ripperdoc' | 'both' | null) {
+async function setVendor(v: 'general' | 'gunshop' | 'blackmarket' | 'ripperdoc' | 'both' | null) {
   if (!here.value) return
   await act({ type: 'location.vendor', id: here.value.id, vendor: v })
 }
@@ -472,6 +472,8 @@ onMounted(async () => {
               <select v-if="here && !state.combat" class="mini vendorsel" :value="here.vendor ?? ''" :disabled="busy || thinking" title="who sells things here" @change="setVendor((($event.target as HTMLSelectElement).value || null) as any)">
                 <option value="">🛒 no vendor</option>
                 <option value="general">🛒 gear for sale</option>
+                <option value="gunshop">🛒 gun shop</option>
+                <option value="blackmarket">🛒 black market</option>
                 <option value="ripperdoc">🛒 ripperdoc</option>
                 <option value="both">🛒 gear + ripperdoc</option>
               </select>

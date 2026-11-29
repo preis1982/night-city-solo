@@ -1,5 +1,6 @@
 // Healing & downtime: this app's own house rules (tune the numbers here).
 
+import { drugBonus } from './economy'
 import { roll, rollD10Exploding } from './dice'
 import type { Rng } from './rng'
 import { statForSkill } from './skills'
@@ -64,11 +65,12 @@ export function pcCheck(ctx: HealCtx, skill: string, opts: { stat?: Stat, diffic
   const bonus = kit.value + role.value
   const bonusFrom = [kit.from, role.from].filter(Boolean).join(' + ') || undefined
   const luck = consumeLuck(ctx.s, ctx.events, `${known?.name ?? skill} check`)
-  const total = statValue + skillLevel - penalty + bonus + luck + d.total
+  const drug = drugBonus(ctx.s, known?.name ?? skill)
+  const total = statValue + skillLevel - penalty + bonus + drug.value + luck + d.total
   const e = {
     type: 'CheckRolled' as const, who: pc.name, skill: known?.name ?? skill, stat, statValue, skillLevel,
     penalty: penalty || undefined, penaltyWhy: penalty ? penaltyWhy : undefined,
-    bonus: bonus || undefined, bonusFrom, luck: luck || undefined,
+    bonus: bonus + drug.value || undefined, bonusFrom: [bonusFrom, drug.from].filter(Boolean).join(' + ') || undefined, luck: luck || undefined,
     rolls: d.rolls, d10: d.total, total, difficulty: opts.difficulty, dv,
     success: total > dv, margin: total - dv, crit: d.crit, reason: opts.reason,
   }

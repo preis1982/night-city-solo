@@ -6,9 +6,9 @@ import { createRng, type Rng } from './rng'
 import { statForSkill } from './skills'
 import { CONE_HALF_ANGLE, withinAngle, bodiesSpotted, clampAlert, CONVINCED_TURNS, DISTRACT_TURNS, guardsAct, initGuards, investigate, noticers, sees, stealthMoves, watchers } from './stealthgrid'
 import { alertDv, alertEvent, APPROACH_IDS, APPROACHES, BRIBE_COST, creepForward, InfiltrationInputSchema, objectivePoint, SECURITY_DV, stageDv, type Approach } from './stealth'
-import { CyberError, install, therapy, THERAPY_COST_PER_DAY, type CyberCtx } from './cyber'
+import { CyberError, install, removeImplant, therapy, THERAPY_COST_PER_DAY, type CyberCtx } from './cyber'
 import { awardIp, IP, luckMax, MAX_RANK, MAX_SKILL, rankCost, ROLES, skillCost } from './roles'
-import { buy, chargeRent, changeMoney, clinicCost, EconomyError, equipArmor, gainItem, loseItem, MAX_GIG_PAYMENT, repairCost, sell, useItem, type EconCtx } from './economy'
+import { sceneChangedForBuffs, buy, chargeRent, changeMoney, clinicCost, EconomyError, equipArmor, gainItem, loseItem, MAX_GIG_PAYMENT, repairCost, sell, useItem, type EconCtx } from './economy'
 import { addDays } from './healing'
 import { HealError, patchUp, pcCheck, rest, stabilize, treatInjury, type HealCtx } from './healing'
 import { createWorld, enterLocation, findLocation, WorldInputSchema } from './world'
@@ -18,7 +18,7 @@ import { buildLayout, LayoutSpecSchema, mapFromLayout } from './mapbuild'
 import { advance, CombatError, ensureOnMap, pcMoveTo, syncFromMap, endCombat, pcAttack, pcCover, pcMove, startCombat, type CombatCtx } from './combat'
 import { newShuffledDeck, SUIT_DOMAIN } from './solo/deck'
 import { clampChaos, migrateState } from './state'
-import { ATTITUDES, DIFFICULTY_DV, STATS, type Attitude, type Card, type Difficulty, type GameEvent, type GameState, type Npc, type Thread } from './types'
+import { VENDOR_TYPES, type VendorType, ATTITUDES, DIFFICULTY_DV, STATS, type Attitude, type Card, type Difficulty, type GameEvent, type GameState, type Npc, type Thread } from './types'
 
 // ---- Actions: the only way anything changes. Validated with zod at the API edge. ----
 
@@ -45,7 +45,7 @@ export const PcSchema = z.object({
   eddies: z.number().int().min(-1_000_000).max(10_000_000).optional(),
   inventory: z.array(z.object({
     id: z.string().max(30), itemId: z.string().max(60).optional(), name: z.string().min(1).max(80),
-    kind: z.enum(['weapon', 'armor', 'ammo', 'gear', 'consumable', 'loot']), qty: z.number().int().min(0).max(999), equipped: z.boolean(),
+    kind: z.enum(['weapon', 'armor', 'ammo', 'gear', 'consumable', 'loot', 'explosive']), qty: z.number().int().min(0).max(999), equipped: z.boolean(),
   })).max(200).optional(),
   lifestyle: z.object({ name: z.string().max(60), rent: z.number().int().min(0).max(100_000) }).optional(),
   roleId: z.string().max(30).optional(),
@@ -55,6 +55,8 @@ export const PcSchema = z.object({
   ip: z.number().int().min(0).max(100_000).optional(),
   humanity: z.number().int().min(-50).max(200).optional(),
   cyberware: z.array(z.object({ id: z.string().max(30), itemId: z.string().max(60).optional(), name: z.string().min(1).max(80) })).max(40).optional(),
+  buffs: z.array(z.object({ name: z.string().max(80), skills: z.array(z.string().max(40)).max(10), value: z.number().int().min(-5).max(5), scene: z.number().int(), crash: z.number().int().min(0).max(5) })).max(10).optional(),
+  confiscated: z.array(z.object({ name: z.string().max(60), skill: z.string().max(40), damage: z.string().max(12), rof: z.number().int(), class: z.enum(['handgun', 'smg', 'shotgun', 'rifle', 'melee', 'brawl']).optional(), notes: z.string().max(200).optional() })).max(20).optional(),
   notes: z.string().max(4000).default(''),
 })
 
@@ -141,7 +143,8 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('location.enter'), id: z.string() }),
   z.object({ type: z.literal('location.note'), id: z.string(), note: z.string().min(1).max(500) }),
   z.object({ type: z.literal('location.safe'), id: z.string(), safe: z.boolean() }),
-  z.object({ type: z.literal('location.vendor'), id: z.string(), vendor: z.enum(['general', 'ripperdoc', 'both']).nullable() }),
+  z.object({ type: z.literal('location.vendor'), id: z.string(), vendor: z.enum(VENDOR_TYPES as [VendorType, ...VendorType[]]).nullable() }),
+  z.object({ type: z.literal('cyber.remove'), id: z.string() }),
   z.object({
     type: z.literal('npc.update'), id: z.string(), attitude: z.enum(ATTITUDES as [Attitude, ...Attitude[]]).optional(),
     locationId: z.string().optional(), factionId: z.string().optional(), known: z.boolean().optional(),
@@ -512,6 +515,7 @@ const handlers: Handlers = {
     if (a.therapy) therapy(econCtx(ctx) as CyberCtx, a.days)
     chargeRent(ec, from, addDays(from, a.days))
   },
+  'cyber.remove': (ctx, a) => removeImplant(econCtx(ctx) as CyberCtx, a.id),
   'cyber.install': (ctx, a) => install(econCtx(ctx) as CyberCtx, a.itemId),
   'money.change': (ctx, a) => changeMoney(econCtx(ctx), a.amount, a.reason),
   'item.buy': (ctx, a) => buy(econCtx(ctx), a.itemId, a.qty ?? 1),
@@ -581,6 +585,7 @@ const handlers: Handlers = {
   'gm.move': (ctx, a) => { emitTable(ctx, a.kind === 'pacing' ? T.pacing : T.failure) },
 
   'scene.open': (ctx, a) => {
+    sceneChangedForBuffs(ctx.s, ctx.events, (ctx.s.scenes.at(-1)?.no ?? ctx.s.scene?.no ?? 0) + 1)
     if (ctx.s.scene) throw new ActionError('Close the current scene first')
     const complication = roller(ctx, true, T.complication)
     const alteredDie = ctx.rng.die(6)

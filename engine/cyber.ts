@@ -94,3 +94,25 @@ export function therapy(ctx: CyberCtx, days: number) {
   const next = Math.min(ceiling, humanity(ctx.s) + gained)
   if (next > humanity(ctx.s)) setHumanity(ctx, next, `${days} day${days > 1 ? 's' : ''} of therapy`)
 }
+
+/** Have a ripperdoc take an implant out: costs 20% of its price, they buy the hardware back at 30%. Effects go; the permanent Humanity scar heals. */
+export function removeImplant(ctx: CyberCtx, id: string) {
+  const s = ctx.s
+  if (s.combat) throw new CyberError("A ripperdoc doesn't operate mid-fight")
+  if (!shopAccess(s).ripperdoc) throw new CyberError('You need a ripperdoc for that')
+  const c = (s.pc.cyberware ?? []).find(x => x.id === id)
+  if (!c) throw new CyberError(`No implant ${id}`)
+  const item = c.itemId ? ctx.content.item(c.itemId) : undefined
+  const refund = item ? Math.round(item.price * 0.3) - Math.round(item.price * 0.2) : 0
+  const cy = item?.cyber
+  if (cy?.stat) s.pc.stats[cy.stat.stat] -= cy.stat.value
+  if (cy?.armorBody || cy?.armorHead) {
+    s.pc.armor = { head: Math.max(0, s.pc.armor.head - (cy.armorHead ?? 0)), body: Math.max(0, s.pc.armor.body - (cy.armorBody ?? 0)) }
+    if (s.pc.armorMax) s.pc.armorMax = { head: Math.max(0, s.pc.armorMax.head - (cy.armorHead ?? 0)), body: Math.max(0, s.pc.armorMax.body - (cy.armorBody ?? 0)) }
+  }
+  if (cy?.weapon) s.pc.weapons = s.pc.weapons.filter(w => w.name !== cy.weapon!.name)
+  s.pc.cyberware = s.pc.cyberware!.filter(x => x !== c)
+  s.pc.eddies = (s.pc.eddies ?? 0) + refund
+  ctx.events.push({ type: 'MoneyChanged', amount: refund, reason: `${c.name} removed`, balance: s.pc.eddies })
+  ctx.events.push({ type: 'CyberRemoved', name: c.name, refund })
+}

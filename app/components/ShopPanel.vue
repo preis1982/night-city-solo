@@ -1,19 +1,18 @@
 <script setup lang="ts">
 import type { Action } from '~~/engine/dispatch'
 import { fixerDiscount } from '~~/engine/roles'
+import { sells } from '~~/engine/economy'
 import type { GameState } from '~~/engine/types'
 
 interface ShopItem { id: string, name: string, kind: string, price: number, description: string, availability: string }
-const props = defineProps<{ state: GameState, items: ShopItem[], access: { general: boolean, ripperdoc: boolean, place?: string }, busy: boolean }>()
+const props = defineProps<{ state: GameState, items: ShopItem[], access: { vendor?: string, general: boolean, ripperdoc: boolean, markup?: number, place?: string }, busy: boolean }>()
 const emit = defineEmits<{ act: [Action] }>()
 
 const KINDS = ['weapon', 'armor', 'consumable', 'gear', 'ammo', 'cyberware']
 const discount = computed(() => fixerDiscount(props.state))
-const price = (p: number) => Math.round(p * (1 - discount.value))
+const price = (p: number) => Math.round(p * (props.access.markup ?? 1) * (1 - discount.value))
 /** What this vendor sells: general = everything but chrome; ripperdoc = chrome + medical consumables. */
-const forSale = computed(() => KINDS.map(k => [k, props.items.filter(i => i.kind === k && (
-  k === 'cyberware' ? props.access.ripperdoc : props.access.general || (props.access.ripperdoc && k === 'consumable')
-))] as const).filter(([, l]) => l.length))
+const forSale = computed(() => [...KINDS, 'explosive'].map(k => [k, props.items.filter(i => i.kind === k && sells(props.access.vendor as never, i as never))] as const).filter(([, l]) => l.length))
 const eb = computed(() => props.state.pc.eddies ?? 0)
 </script>
 

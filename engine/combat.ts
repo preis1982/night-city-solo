@@ -9,6 +9,7 @@ import { addInjury, pcPenalty, type HealCtx } from './healing'
 import { consumeLuck, roleSkillBonus, soloInitiativeBonus } from './roles'
 import { cyberSkillBonus } from './cyber'
 import { captured, decideFate, robbed } from './takenout'
+import { drugBonus } from './economy'
 import { bandForDistance, distance, freeCellAtBand, hasLineOfSight, inCover, mapSummary, METERS_PER_CELL, stepAway, stepTo, stepToCover, stepToward, type Pos, type SceneMap } from './grid'
 import { RANGE_BANDS, type Combatant, type GameEvent, type GameState, type Npc, type RangeBand, type Weapon, type WeaponClass } from './types'
 
@@ -461,7 +462,7 @@ export function pcAttack(ctx: CombatCtx, targetId: string | undefined, weaponNam
     weapon = bestWeapon(pc.weapons, adjacentNow, npcById(ctx, target.id)?.armor?.body ?? 0)
   }
   if (!weapon) throw new CombatError(`${pc.name} has no weapon`)
-  const base = pcSkillBase(ctx, weapon.skill, isMelee(weapon) ? 'DEX' : 'REF') + roleSkillBonus(ctx.s, weapon.skill).value + cyberSkillBonus(ctx.s, ctx.content, weapon.skill).value
+  const base = pcSkillBase(ctx, weapon.skill, isMelee(weapon) ? 'DEX' : 'REF') + roleSkillBonus(ctx.s, weapon.skill).value + cyberSkillBonus(ctx.s, ctx.content, weapon.skill).value + drugBonus(ctx.s, weapon.skill).value
   const luck = consumeLuck(ctx.s, ctx.events, `attack with ${weapon.name}`)
   volley(ctx, { id: 'pc', name: pc.name, base: base + luck, penalty: pcPenalty(ctx.s, ctx.content).penalty }, target.id, weapon, aim)
 }

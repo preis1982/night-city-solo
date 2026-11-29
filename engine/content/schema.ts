@@ -128,7 +128,7 @@ export type NpcTemplate = z.infer<typeof NpcTemplateSchema>
 export const ItemSchema = z.object({
   id: Id,
   name: z.string(),
-  kind: z.enum(['weapon', 'armor', 'ammo', 'gear', 'consumable', 'loot', 'cyberware']),
+  kind: z.enum(['weapon', 'armor', 'ammo', 'gear', 'consumable', 'loot', 'cyberware', 'explosive']),
   price: z.number().int().min(0),
   /** cyberware: Humanity loss (dice) and effects */
   cyber: z.object({
@@ -139,6 +139,20 @@ export const ItemSchema = z.object({
     armorHead: z.number().int().min(0).max(6).optional(),
     weapon: WeaponSchema.extend({ class: z.enum(['handgun', 'smg', 'shotgun', 'rifle', 'melee', 'brawl']).optional() }).optional(),
     ignoreWoundPenalty: z.boolean().optional(),
+    /** an upgrade: needs this implant installed, and replaces it */
+    upgrades: z.string().optional(),
+    /** the cost of having it, in words (shown in the shop, told to the GM) */
+    drawback: z.string().optional(),
+    /** what it needs to work (e.g. neural ports for a deck) */
+    requires: z.string().optional(),
+  }).optional(),
+  /** a drug: a bonus to some skills for the rest of the scene, then a crash in the next one */
+  drug: z.object({
+    skills: z.array(z.string()).min(1),
+    value: z.number().int().min(1).max(3),
+    crash: z.number().int().min(0).max(3).default(1),
+    /** chance in 10 that using it costs a point of Humanity (the habit) */
+    habit: z.number().int().min(0).max(10).default(0),
   }).optional(),
   description: z.string().default(''),
   /** weapon stats (kind: weapon) */
