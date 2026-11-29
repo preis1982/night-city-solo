@@ -8,6 +8,7 @@ import type { Rng } from './rng'
 import { addInjury, pcPenalty, type HealCtx } from './healing'
 import { consumeLuck, roleSkillBonus, soloInitiativeBonus } from './roles'
 import { cyberSkillBonus } from './cyber'
+import { captured, decideFate, robbed } from './takenout'
 import { bandForDistance, distance, freeCellAtBand, hasLineOfSight, inCover, mapSummary, METERS_PER_CELL, stepAway, stepTo, stepToCover, stepToward, type Pos, type SceneMap } from './grid'
 import { RANGE_BANDS, type Combatant, type GameEvent, type GameState, type Npc, type RangeBand, type Weapon, type WeaponClass } from './types'
 
@@ -40,6 +41,8 @@ export interface CombatCtx {
   ask: (question: string, hint: 'likely' | 'even' | 'unlikely') => boolean
   spawn: (templateId: string, count: number, reason: string) => Npc[]
   heal: HealCtx
+  /** opens a thread (used when the character is captured) */
+  newThread?: (t: Omit<import('./types').Thread, 'id' | 'status' | 'progress' | 'notes'>) => string
 }
 
 export class CombatError extends Error {}
@@ -226,6 +229,28 @@ function isOut(ctx: CombatCtx, id: string) {
 
 function endIfOver(ctx: CombatCtx): boolean {
   if (!ctx.s.combat) return true
+  // the character just dropped: the winners decide what happens (house rule for solo play)
+  if (ctx.s.pc.hp < 1 && (ctx.s.pc.deathSaves ?? 0) >= 0 && !ctx.s.combat.fateDecided) {
+    ctx.s.combat.fateDecided = true
+    const foes = activeHostiles(ctx).filter(n => ctx.s.combat!.order.some(c => c.id === n.id))
+    if (foes.length) {
+      const { fate, by } = decideFate(ctx, foes)
+      if (fate !== 'finished') {
+        let lost: string[] = []
+        let threadId: string | undefined
+        if (fate === 'robbed') lost = robbed(ctx.s)
+        else if (ctx.newThread) ({ lost, threadId } = captured(ctx.s, by, { newThread: ctx.newThread }))
+        else lost = robbed(ctx.s)
+        // they walk away: nobody else is fighting now
+        for (const n of foes) n.hostile = false
+        ctx.s.combat = null
+        ctx.events.push({ type: 'TakenOut', fate: threadId ? 'captured' : 'robbed', by: by.name, lost, threadId })
+        ctx.events.push({ type: 'CombatEnded', outcome: 'defeat' })
+        return true
+      }
+      ctx.events.push({ type: 'TakenOut', fate: 'finished', by: by.name, lost: [] })
+    }
+  }
   if (ctx.s.pc.hp < 1 && (ctx.s.pc.deathSaves ?? 0) < 0) {
     ctx.s.combat = null
     ctx.events.push({ type: 'CombatEnded', outcome: 'defeat' })

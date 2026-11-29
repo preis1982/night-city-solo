@@ -133,6 +133,7 @@ npcs:
   behavior:
   - uses_cover
   - flees_at_half_hp_or_crit
+  - arrests
   loot: '{{table:street.pockets}}'
 - id: corp-security
   name: Corporate Security
@@ -178,6 +179,7 @@ npcs:
   behavior:
   - uses_cover
   - calls_backup
+  - arrests
   loot: '{{table:street.pockets}}'
 - id: gang-lieutenant
   name: Gang Lieutenant
@@ -309,6 +311,7 @@ npcs:
   - uses_cover
   - flanks
   - targets_weakest
+  - executes
   loot: '{{table:street.pockets}}'
 - id: cyberpsycho
   name: Cyberpsycho

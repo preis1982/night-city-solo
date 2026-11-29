@@ -13,6 +13,8 @@ export interface FightStats {
   win: number
   /** player went below 1 HP at some point */
   downed: number
+  /** player lost the fight (taken out or killed) */
+  lost: number
   /** player died (failed a death save) */
   died: number
   avgRounds: number
@@ -51,19 +53,20 @@ export function simulateFight(m: Matchup, seed: number, content: ContentRegistry
       if (e.type === 'DamageDealt' && e.target === 'pc' && e.hpAfter < 1) downed = true
     }
   }
-  return { win: outcome === 'victory' || outcome === 'fled', downed, died: outcome === 'defeat' || (s.pc.deathSaves ?? 0) < 0, rounds, hpLeft: Math.max(0, s.pc.hp) / s.pc.maxHp }
+  return { win: outcome === 'victory' || outcome === 'fled', downed, lost: outcome === 'defeat', died: (s.pc.deathSaves ?? 0) < 0, rounds, hpLeft: Math.max(0, s.pc.hp) / s.pc.maxHp }
 }
 
 export function fightStats(m: Matchup, runs: number, content: ContentRegistry, policy: Policy = 'smart', seed0 = 1): FightStats {
-  let win = 0, downed = 0, died = 0, rounds = 0, hp = 0
+  let win = 0, downed = 0, died = 0, lost = 0, rounds = 0, hp = 0
   for (let i = 0; i < runs; i++) {
     const r = simulateFight(m, seed0 + i * 7919, content, policy)
     if (r.win) { win++; hp += r.hpLeft }
     if (r.downed) downed++
     if (r.died) died++
+    if (r.lost) lost++
     rounds += r.rounds
   }
-  return { label: m.label, runs, win: win / runs, downed: downed / runs, died: died / runs, avgRounds: rounds / runs, avgHpLeft: win ? hp / win : 0 }
+  return { label: m.label, runs, win: win / runs, downed: downed / runs, lost: lost / runs, died: died / runs, avgRounds: rounds / runs, avgHpLeft: win ? hp / win : 0 }
 }
 
 /** Probability that STAT+SKILL (base) + d10 (exploding 10, imploding 1) beats each DV. Exact enough with 20k samples. */

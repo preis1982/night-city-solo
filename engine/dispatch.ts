@@ -443,6 +443,12 @@ function combatCtx(ctx: Ctx): CombatCtx {
     },
     spawn: (template, count, reason) => spawnNpcs(ctx, template, count, reason),
     heal: healCtx(ctx),
+    newThread: (t) => {
+      const id = newId(ctx, 't')
+      ctx.s.threads.push({ ...t, id, status: 'open', progress: 0, notes: [] })
+      ctx.events.push({ type: 'ThreadAdded', id, title: t.title })
+      return id
+    },
   }
 }
 

@@ -42,6 +42,8 @@ export interface ThreadStep {
   status: 'open' | 'done' | 'failed'
   /** failing every path of a critical step is a dead end for a side thread */
   critical: boolean
+  /** something the engine does when the step is done */
+  effect?: 'recover-gear'
   paths: StepPath[]
   outcome?: string
 }
@@ -173,6 +175,8 @@ export interface Combatant {
 }
 
 export interface CombatState {
+  /** the winners already decided what happens to the downed character */
+  fateDecided?: boolean
   round: number
   order: Combatant[]
   turn: number
@@ -207,6 +211,8 @@ export interface PlayerCharacter {
   ip?: number
   humanity?: number
   cyberware?: { id: string, itemId?: string, name: string }[]
+  /** weapons taken when captured, returned by the "get your gear back" step */
+  confiscated?: Weapon[]
   lifestyle?: { name: string, rent: number }
   notes: string
 }
@@ -325,6 +331,8 @@ export type GameEvent =
   | { type: 'NpcFled', id: string, name: string }
   | { type: 'DeathSave', roll: number, target: number, survived: boolean }
   | { type: 'CombatEnded', outcome: 'victory' | 'fled' | 'defeat' | 'ended' }
+  | { type: 'TakenOut', fate: 'finished' | 'robbed' | 'captured', by: string, lost: string[], threadId?: string }
+  | { type: 'GearRecovered', items: string[] }
   | { type: 'InjuryAdded', id: string, name: string }
   | { type: 'SceneSummarized', no: number, summary: string }
   | { type: 'SceneDigested', no: number, throughTurn: number }

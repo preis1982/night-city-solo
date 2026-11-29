@@ -109,3 +109,56 @@ describe('down is not dead', () => {
     expect(state.npcs[0]!.status).toBe('dead')
   })
 })
+
+describe('taken out (when the character drops)', () => {
+  const lose = (template: string, seeds = 60) => {
+    const fates: Record<string, number> = {}
+    for (let seed = 1; seed < seeds; seed++) {
+      let s = createInitialState('t', seed)
+      s.pc.hp = 3
+      s.pc.armor = { head: 0, body: 0 }
+      ;({ state: s } = run(s, { type: 'npc.spawn', template, count: 2 }, { type: 'combat.start' }))
+      for (let i = 0; i < 60 && s.combat; i++) {
+        const r = run(s, s.pc.hp < 1 ? { type: 'combat.advance' } : { type: 'combat.cover' })
+        s = r.state
+        for (const e of r.events) if (e.type === 'TakenOut') { fates[e.fate] = (fates[e.fate] ?? 0) + 1; if (e.fate === 'captured') expect(s.threads.some(t => t.title.startsWith('Captured'))).toBe(true) }
+      }
+      if (s.threads.some(t => t.title.startsWith('Captured'))) {
+        expect(s.pc.hp).toBe(1)
+        expect(s.pc.weapons.every(w => w.class === 'brawl')).toBe(true)
+      }
+    }
+    return fates
+  }
+  it('street punks mostly rob you and leave', () => {
+    const f = lose('street-punk')
+    expect(f.robbed ?? 0).toBeGreaterThan(f.finished ?? 0)
+  })
+  it('corp security mostly takes you in', () => {
+    const f = lose('corp-security')
+    expect(f.captured ?? 0).toBeGreaterThan(0)
+  })
+  it('a psycho finishes the job', () => {
+    const f = lose('cyberpsycho', 20)
+    expect(Object.keys(f)).toEqual(['finished'])
+  })
+  it('getting your gear back returns the confiscated weapons', () => {
+    let s = createInitialState('g', 3)
+    s.pc.hp = 1
+    s.pc.armor = { head: 0, body: 0 }
+    s.pc.eddies = 5000
+    let capturedId: string | undefined
+    for (let seed = 1; seed < 80 && !capturedId; seed++) {
+      let x = createInitialState('g', seed)
+      x.pc.hp = 2; x.pc.armor = { head: 0, body: 0 }; x.pc.eddies = 5000
+      ;({ state: x } = run(x, { type: 'npc.spawn', template: 'corp-security', count: 2 }, { type: 'combat.start' }))
+      for (let i = 0; i < 40 && x.combat; i++) x = run(x, x.pc.hp < 1 ? { type: 'combat.advance' } : { type: 'combat.cover' }).state
+      const t = x.threads.find(t => t.title.startsWith('Captured'))
+      if (t) { s = x; capturedId = t.id }
+    }
+    expect(capturedId).toBeDefined()
+    s = run(s, { type: 'thread.attempt', id: capturedId!, pathId: 'p3' }, { type: 'thread.attempt', id: capturedId!, pathId: 'p2' }).state
+    expect(s.pc.weapons.some(w => w.name === 'Heavy Pistol')).toBe(true)
+    expect(s.threads.find(t => t.id === capturedId)!.status).toBe('resolved')
+  })
+})

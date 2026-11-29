@@ -17,6 +17,8 @@ export function describeEvent(e: GameEvent, s?: GameState): string {
     case 'SceneClosed': return `Scene ${e.no} closed. Chaos ${e.chaosDelta >= 0 ? '+' : ''}${e.chaosDelta} → ${e.chaos}.`
     case 'ChaosChanged': return `Chaos ${e.from} → ${e.to}.`
     case 'ThreadAdded': return `New thread: ${e.title}`
+    case 'TakenOut': return e.fate === 'finished' ? `${e.by} moves in to finish the job.` : e.fate === 'robbed' ? `Taken out. ${e.by}'s crew strips you and leaves you bleeding${e.lost.length ? ` (lost: ${e.lost.join(', ')})` : ''}. You come to later, 1 HP.` : `Taken out and taken in by ${e.by}. You wake in a cell, 1 HP${e.lost.length ? `; confiscated: ${e.lost.join(', ')}` : ''}.`
+    case 'GearRecovered': return e.items.length ? `Gear back: ${e.items.join(', ')}.` : 'Nothing of yours left to recover.'
     case 'ThreadPlanned': return `"${e.title}" — to finish it: ${e.steps.join(' → ')}`
     case 'ThreadStepDone': return `"${e.title}": ✓ ${e.step}${e.how ? ` (${e.how})` : ''}${e.left ? ` — ${e.left} step${e.left > 1 ? 's' : ''} left` : ''}`
     case 'ThreadPathFailed': return `"${e.title}": ✗ ${e.path} — that way is closed now.${e.pathsLeft ? ` ${e.pathsLeft} other way${e.pathsLeft > 1 ? 's' : ''} left` : ''}${e.canImprovise ? `${e.pathsLeft ? ', or' : ' Only'} a plan of your own` : ''}${!e.pathsLeft && !e.canImprovise ? ' No way left through this step.' : ''}`
