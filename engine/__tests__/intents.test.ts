@@ -64,3 +64,25 @@ describe('tactical stealth intents', () => {
     expect(stealthIntents('I wait', s())).toEqual([])
   })
 })
+
+import { workIntent } from '../intents'
+describe('work intent', () => {
+  it('asking for work opens the gig board', () => {
+    const s = createInitialState('w', 1)
+    expect(workIntent('I check in with my fixer to see if there is any work going.', s)).toEqual([{ type: 'gig.board' }])
+    expect(workIntent('I shoot the guard', s)).toEqual([])
+  })
+})
+
+import { pathIntent } from '../intents'
+describe('path intent', () => {
+  it('matches what the player wrote to a listed way', () => {
+    const s = createInitialState('p', 1)
+    s.threads.push({ id: 't1', title: 'Deep Dive', status: 'open', progress: 0, notes: [], known: true, steps: [{ id: 's1', title: 'Infiltrate', critical: true, status: 'open', paths: [
+      { id: 'p1', text: 'Hack the outer perimeter firewall to bypass biometric scanners.', kind: 'check', skill: 'Electronics/Security Tech', difficulty: 'professional', status: 'open' },
+      { id: 'p2', text: 'Sneak through maintenance tunnels and disable motion sensors.', kind: 'check', skill: 'Stealth', difficulty: 'difficult', status: 'open' },
+    ] }] })
+    expect(pathIntent('I sneak through the maintenance tunnels into the Net Cave, avoiding the motion sensors.', s)).toEqual({ type: 'thread.attempt', id: 't1', stepId: 's1', pathId: 'p2' })
+    expect(pathIntent('I order a drink', s)).toBeNull()
+  })
+})

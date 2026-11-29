@@ -171,6 +171,12 @@ When in doubt, leave it out. Empty lists are normal.`
     if (th?.steps?.length && t.change === 'failed') { dropped.push(`${th.title}: dead ends come from failed steps, not narration`); continue }
     if (th?.kind === 'main' && t.change === 'resolved' && th.stages?.length && th.progress < th.stages.length - 1) { dropped.push('main plot: not at its final stage yet'); continue }
     const note = t.note.trim() || undefined
+    // a thread with steps only moves through its ways (or plan B); the story can complete a step only
+    // when the player actually pulled something off this turn (a successful check)
+    if (th?.steps?.length && t.change === 'advanced' && !events.some(e => e.type === 'CheckRolled' && e.success)) {
+      dropped.push(`${th.title}: steps advance through their ways, not narration alone`)
+      continue
+    }
     if (t.change === 'advanced') raw.push({ type: 'thread.update', id: t.id, progressDelta: 1, note, known: true })
     if (t.change === 'resolved') raw.push({ type: 'thread.update', id: t.id, status: 'resolved', progressDelta: 0, note, known: true })
     if (t.change === 'failed') raw.push({ type: 'thread.update', id: t.id, status: 'abandoned', progressDelta: 0, note })

@@ -75,3 +75,39 @@ export function stealthIntents(text: string, s: GameState): Action[] {
   if (STEP.test(text)) return [{ type: 'stealth.advance' }]
   return []
 }
+
+const WORK = /\b(any (work|jobs?|gigs?)|look(ing)? for (work|a job|jobs|gigs?)|check(ing)? (in )?with (my |the |a )?fixers?|gig board|need (a job|work|cash|money)|find (me )?(some )?work|what jobs)\b/i
+
+/** "Got any work?" opens the fixers' gig board (once a day), instead of a random table roll. */
+export function workIntent(text: string, state: GameState): Action[] {
+  if (!WORK.test(text) || state.combat || state.stealth?.status === 'active') return []
+  if (state.gigBoardDate === state.date && (state.gigOffers ?? []).length) return []
+  return [{ type: 'gig.board' }]
+}
+
+const STOP = new Set(['the', 'and', 'with', 'into', 'from', 'your', 'their', 'them', 'they', 'that', 'this', 'then', 'past', 'onto', 'over', 'have', 'will', 'just', 'some', 'what', 'when', 'where', 'while', 'about', 'there'])
+const words = (t: string) => new Set((t.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter(w => !STOP.has(w)).map(w => w.replace(/(ing|ed|es|s)$/, '')))
+
+/**
+ * Does the player's text clearly describe one of the listed ways through a thread's current step?
+ * ("I sneak through the maintenance tunnels…" ≈ "Sneak through maintenance tunnels and disable motion sensors")
+ * Returns the best match when at least half of the way's key words (and 2+) appear in what they wrote.
+ */
+export function pathIntent(text: string, state: GameState): Action | null {
+  const said = words(text)
+  let best: { score: number, action: Action } | null = null
+  for (const t of state.threads) {
+    if (t.status !== 'open' || t.known === false) continue
+    const st = t.steps?.find(x => x.status === 'open')
+    if (!st) continue
+    for (const p of st.paths) {
+      if (p.status !== 'open' || p.kind === 'go') continue
+      const w = words(p.text)
+      if (!w.size) continue
+      const shared = [...w].filter(x => said.has(x)).length
+      const score = shared / w.size
+      if (shared >= 2 && (score >= 0.5 || shared >= 4) && (!best || score > best.score)) best = { score, action: { type: 'thread.attempt', id: t.id, stepId: st.id, pathId: p.id } }
+    }
+  }
+  return best?.action ?? null
+}

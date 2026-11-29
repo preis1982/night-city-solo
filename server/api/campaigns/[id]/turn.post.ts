@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import { ActionSchema } from '~~/engine/dispatch'
-import { inventoryIntents, stealthIntents } from '~~/engine/intents'
+import { inventoryIntents, pathIntent, stealthIntents, workIntent } from '~~/engine/intents'
 
 const Body = z.object({
   text: z.string().min(1).max(2000),
@@ -51,6 +51,22 @@ export default defineEventHandler(async (event) => {
     if (intents.length) {
       const rest = plan.actions.slice(intents.length).map(a => ('reason' in a && a.reason) || a.type)
       plan.assessment = [...intents.map(i => (i.type === 'item.buy' ? 'buy' : 'use item')), ...rest].join('; ')
+    }
+  }
+  // the player clearly describes one of a thread's listed ways → that way (it rolls its own check)
+  if (!chosen?.length && !state.combat && state.stealth?.status !== 'active' && state.netrun?.status !== 'active' && !plan.actions.some(a => a.type === 'thread.attempt' || a.type === 'thread.improvise')) {
+    const way = pathIntent(text, state)
+    if (way) {
+      plan.actions = [way, ...plan.actions.filter(a => a.type !== 'check')]
+      plan.assessment = 'work the thread'
+    }
+  }
+  // "any work?" → the gig board (the planner tends to roll the old gig table instead)
+  if (!chosen?.length) {
+    const work = workIntent(text, state)
+    if (work.length) {
+      plan.actions = [...work, ...plan.actions.filter(a => !(a.type === 'table.roll' && /gig/.test(a.tableId)) && a.type !== 'gig.board')]
+      plan.assessment = 'check the gig board'
     }
   }
   const failed: string[] = [...plan.dropped]
