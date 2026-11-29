@@ -12,7 +12,7 @@ export default defineEventHandler(async (event) => {
   setProgress(id, 'narrating', 'the narrator is writing the scene again')
   const built = buildNarratorContext(state, log, playerText, undefined, memoryContext(id))
   let out
-  try { out = await ollamaChat(built.messages) }
+  try { out = await ollamaChat(built.messages, { temperature: 0.7, maxTokens: built.detail ? 700 : 260 }) }
   catch (e: any) { finishProgress(id, e?.message ?? 'error'); throw e }
   finishProgress(id)
   recordContext(id, built.report, out)

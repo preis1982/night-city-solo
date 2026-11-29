@@ -10,6 +10,8 @@ export interface ChatOptions {
   format?: Record<string, unknown>
   temperature?: number
   think?: boolean
+  /** hard cap on the reply length, in tokens (Ollama num_predict) */
+  maxTokens?: number
 }
 
 export async function ollamaChat(messages: ChatMessage[], opts: ChatOptions = {}) {
@@ -26,7 +28,7 @@ export async function ollamaChat(messages: ChatMessage[], opts: ChatOptions = {}
         think: opts.think ?? false,
         format: opts.format,
         // Always set num_ctx explicitly: Ollama's default is small and truncates silently.
-        options: { num_ctx: Number(ollamaNumCtx), temperature: opts.temperature ?? 0.8 },
+        options: { num_ctx: Number(ollamaNumCtx), temperature: opts.temperature ?? 0.8, ...(opts.maxTokens ? { num_predict: opts.maxTokens } : {}) },
         keep_alive: '30m',
       },
     },
@@ -50,6 +52,9 @@ export function cleanNarration(text: string) {
     .replace(/\s*\b(?:to(?:ward)?s?\s+)?(?:grid|cell|square|position)\s*\(\s*\d+\s*,\s*\d+\s*\)/gi, '')
     .replace(/\s*\b(?:to|at|toward|towards)?\s*\(\s*\d+\s*,\s*\d+\s*\)/gi, '')
     .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    // a length cap can stop mid-sentence: end at the last complete sentence
+    .replace(/([.!?…]["”’)]*)[^.!?…]*$/s, '$1')
     .trim()
 }
 

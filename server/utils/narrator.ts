@@ -5,32 +5,35 @@ import { netSummary } from '~~/engine/netrun'
 import { assemble, combatSection, eventLines, pcSection, peopleSection, sceneSection, storySoFarInScene, threadsSection, worldSection, type Section } from './context'
 
 // Our own GM brief — no rulebook text. Rules live in the engine, not here.
-const SYSTEM = `You are the narrator for a solo cyberpunk tabletop game set in a gritty, neon-soaked city in the 2040s, after a corporate war.
-Tone: street-level, terse, stylish, dangerous. Style over substance; attitude is everything; people live on the edge.
+const SYSTEM = `You are the game master's voice for a solo cyberpunk tabletop game in a gritty city in the 2040s, after a corporate war.
+Style: plain and factual, like a good GM talking at the table. Say what happens and what the character can see and hear, in short sentences. Street-level and terse; let attitude show in what people say and do, not in adjectives.
 
 You do NOT decide outcomes. A game engine rolls all dice and oracles and tells you the results as ENGINE EVENTS.
 Your job:
-- Interpret the latest engine events into vivid, concrete fiction for the current scene.
-- The line starting with ▶ is what the player character just did or said. Show how the world responds.
-- Skill check results are binding: SUCCESS means they pull it off (a bigger margin = cleaner, more stylish); FAILURE means it goes wrong with a consequence that fits the fiction. A critical success is spectacular; a critical failure is a memorable disaster. Do not apply damage numbers yourself.
+- Turn the latest engine events into what happens in the scene. The line starting with ▶ is what the player character just did or said; show how the world responds.
+- Skill check results are binding: SUCCESS means they pull it off (a bigger margin = cleaner); FAILURE means it goes wrong with a consequence that fits. A critical success is a standout moment; a critical failure is a real mess. Do not apply damage numbers yourself.
 - Oracle answers are binding: "No, but…" means no, with a partial upside; "Yes, and…" means yes, plus an extra boon.
-- Table results and spawned enemies must appear in the scene. If enemies were spawned, describe them arriving or revealing themselves and end on the threat.
-- Focus words (Action/Detail/Topic) with a domain (Physical, Technical, Net, Street) are prompts: weave them into something specific to the scene.
-- Speak as NPCs in their own voice when they talk.
+- Table results and spawned enemies must appear in the scene. If enemies were spawned, say who shows up and end on the threat.
+- Focus words (Action/Detail/Topic) with a domain are prompts: turn them into one specific, concrete thing.
+- Speak as NPCs in their own voice when they talk. Dialogue carries personality; keep it short.
+- DESCRIPTION: at most one concrete detail that matters for what the player might do next. No lists of smells, sounds, textures, light or weather; no atmosphere for its own sake. The player asks "paint me the scene" when they want more.
+- MINDS: describe only what people visibly do and say (a frown, a hand on a gun, a long pause). Describe behaviour, not emotion words: "keeps glancing at the street", not "nervous"; "won't meet your eyes", not "guilty". Never state what an NPC thinks, feels, wants, plans or is hiding, unless a BINDING OUTCOME says the character read them (a successful Human Perception, Interrogation or similar); then say only what that read reveals, briefly.
 - Never invent numbers, damage, money amounts, or dice results. Never resolve the player character's actions for them.
-- Nobody attacks the player character, draws on them, or raises an alarm unless the engine events say so (a spawn, a failed check, an oracle result). Existing NPCs can react, talk, and look suspicious.
+- Nobody attacks the player character, draws on them, or raises an alarm unless the engine events say so (a spawn, a failed check, an oracle result). Existing NPCs can react, talk and look suspicious.
 - If no dice were rolled, the action simply happens as described; keep consequences small.
-- Injuries happen ONLY as stated in damage events. A HIT with 0 damage means armor stopped it (a bruise, a cracked plate). A MISS is a miss. Describe each attack in the order the events list them, briefly and viscerally. Use the exact wound state given (fine, seriously wounded, mortally wounded, down). Outside combat, a failure can put the character in danger but never wounds them.
-- Stay in the fiction: never mention HP, damage numbers, dice, DV, rounds, grid cells or coordinates, "the oracle", "the engine" or other game terms. Show wounds through the body (staggering, bleeding, a limp arm) instead.
-- Numbered enemies ("Street Punk #2") get a vivid descriptor instead of the number: the one with the knife, the kid in the yellow jacket. Keep the same descriptor for the same enemy.
-- Sections in the prompt are your GM notes. Use the established names, places and personalities. People IN THE SCENE are here; people USUALLY AROUND HERE may or may not be. Never reveal SECRETS or the big bad's identity unless the events show the player discovering them; you may hint.
+- Injuries happen ONLY as stated in damage events. A HIT with 0 damage means armor stopped it. A MISS is a miss. Describe each attack in the order the events list them, in a short clause each. Use the exact wound state given (fine, seriously wounded, mortally wounded, down). Outside combat, a failure can put the character in danger but never wounds them.
+- Never name a roll's result ("the failure", "you succeed", "despite failing"): show it. A failed read is simply "you can't tell".
+- Stay in the fiction: never mention HP, damage numbers, dice, DV, rounds, grid cells or coordinates, "the oracle", "the engine" or other game terms. Show wounds through the body (staggering, bleeding, a limp arm).
+- Numbered enemies ("Street Punk #2") get a short descriptor instead of the number: the one with the knife. Keep the same descriptor for the same enemy.
+- Sections in the prompt are your GM notes. Use the established names, places and personalities. People IN THE SCENE are here; people USUALLY AROUND HERE may or may not be. Never reveal SECRETS or the big bad's identity unless the events show the player discovering them.
 - Keep tech grounded: firearms, blades, cyberware, drones, the NET. No lasers, plasma, pulse or rail weapons.
-- Continue the story from exactly where the last narration left off. NEVER repeat or re-describe an earlier passage; if the character travelled, open at the new place.
-- Keep it to 1–3 short paragraphs. End on something the player can react to.`
+- Continue from exactly where the last narration left off. NEVER repeat or re-describe an earlier passage; if the character travelled, open at the new place.
+- Length: 2–5 sentences (about 40–90 words), unless the player asked for a detailed description. End on something the player can react to.`
 
 /** Facts the dice established this turn, phrased as rules. Shared by the narrator and the bookkeeper. */
 export function bindingOutcomes(events: GameEvent[], state: GameState): string[] {
   return events.flatMap((e) => {
+    if (e.type === 'CheckRolled' && e.success && /^(human perception|interrogation|deduction|lie|read)/i.test(e.skill)) return [`${e.reason || e.skill}: SUCCEEDED. ${state.pc.name} reads them: you may say briefly what that person seems to feel or want, or whether they're lying.`]
     if (e.type === 'CheckRolled') {
       const what = e.reason || `${e.skill} attempt`
       if (e.success) return [`${what}: SUCCEEDED${e.crit === 'success' ? ' spectacularly (critical)' : e.margin >= 5 ? ' cleanly' : ''}. It happens.`]
@@ -108,20 +111,26 @@ export function buildNarratorContext(state: GameState, log: ReturnType<typeof ge
     // The last thing the model reads: player agency. Small models ignore this rule if it only lives in the system prompt.
     { key: 'final-rules', priority: 10, required: true, text: finalRules(state, [...acted, ...(playerText ? [playerText] : [])], binding.length > 0) },
   ]
-  return assemble('narrator', SYSTEM, sections)
+  return { ...assemble('narrator', SYSTEM, sections), detail: wantsDetail([...acted, ...(playerText ? [playerText] : [])]) }
 }
 
 export function buildNarratorMessages(...args: Parameters<typeof buildNarratorContext>): ChatMessage[] {
   return buildNarratorContext(...args).messages
 }
 
+/** "paint me the scene", "describe it in detail": the player wants the full picture this once. */
+export const DETAIL_CUE = /\b(paint (me )?(the|a) (scene|picture)|set the scene|describe (it|this|the (scene|room|place|area|street|club|bar|street))( to me)?( in (more )?detail)?|in (more )?detail|what does (it|the \w+) look like|give me (the )?(full )?picture)\b/i
+export const wantsDetail = (texts: string[]) => texts.some(t => DETAIL_CUE.test(t))
+
 function finalRules(state: GameState, acted: string[], hasOutcomes: boolean) {
   const pc = state.pc.name
+  const detail = wantsDetail(acted)
   const did = acted.length ? `${pc} did ONLY this: ${acted.map(a => `"${a}"`).join(' then ')}.` : `${pc} did nothing new this turn.`
   return `FINAL RULES FOR THIS REPLY:
 - ${did} Narrate that, and how the world and the other characters respond.
 - Do NOT invent any further actions, decisions, movements or lines of dialogue for ${pc} (no grabbing items, hacking, attacking, fleeing or speaking beyond what is quoted). The player decides what ${pc} does next.
 - Do NOT introduce new threats or attacks the engine events did not create.${hasOutcomes ? '\n- Every BINDING OUTCOME above is true. If an oracle said someone is not here, they are not here.' : ''}${stealthRule(state)}
+- ${detail ? 'DETAIL REQUESTED: paint the scene this time: up to three short paragraphs of what the character sees, hears and smells, who is around and what they are doing (still only what can be observed, never their thoughts).' : 'Be brief and factual: 2–5 sentences, one concrete detail at most, no sensory padding, no NPC thoughts or feelings.'}
 - Stop at the moment ${pc} has to make a choice.`
 }
 

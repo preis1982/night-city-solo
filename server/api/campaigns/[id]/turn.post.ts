@@ -138,7 +138,7 @@ async function runTurn(id: string, text: string, narrate: boolean, chosen: Actio
     const log = getLog(id, Math.max(0, state.turn - 14))
     setProgress(id, 'narrating', 'the narrator is writing the scene')
     const built = buildNarratorContext(state, log, undefined, startTurn, memory)
-    const out = await ollamaChat(built.messages)
+    const out = await ollamaChat(built.messages, { temperature: 0.7, maxTokens: built.detail ? 700 : 260 })
     recordContext(id, built.report, out)
     saveNarration(id, state.turn, cleanNarration(out.text), out.model)
     narration = { text: cleanNarration(out.text), ms: out.ms }
