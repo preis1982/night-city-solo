@@ -17,7 +17,7 @@ export const BASIC_SKILLS = ['Athletics', 'Brawling', 'Concentration', 'Conversa
 export const BASIC_LEVEL = 2
 export const STARTING_EDDIES = 500
 
-interface Kit { weapons: Weapon[], armor: { head: number, body: number }, items: { itemId: string, name: string, kind: InventoryItem['kind'], qty: number }[], eddies?: number }
+interface Kit { cyber?: { itemId: string, name: string }[], weapons: Weapon[], armor: { head: number, body: number }, items: { itemId: string, name: string, kind: InventoryItem['kind'], qty: number }[], eddies?: number }
 const pistol: Weapon = { name: 'Heavy Pistol', skill: 'Handgun', damage: '3d6', rof: 2, class: 'handgun' }
 const light: Weapon = { name: 'Light Pistol', skill: 'Handgun', damage: '2d6', rof: 2, class: 'handgun' }
 const knife: Weapon = { name: 'Combat Knife', skill: 'Melee Weapon', damage: '1d6', rof: 2, class: 'melee' }
@@ -26,7 +26,7 @@ const medkit = { itemId: 'med-kit', name: 'Med Kit', kind: 'consumable' as const
 const ammo = { itemId: 'ammo-pistol', name: 'Pistol Ammo (box)', kind: 'ammo' as const, qty: 2 }
 export const KITS: Record<string, Kit> = {
   solo: { weapons: [pistol, { name: 'Pump Shotgun', skill: 'Shoulder Arms', damage: '5d6', rof: 1, class: 'shotgun' }, knife, fists], armor: { head: 11, body: 11 }, items: [medkit, ammo, { itemId: 'ammo-shells', name: 'Shotgun Shells (box)', kind: 'ammo', qty: 1 }] },
-  netrunner: { weapons: [light, fists], armor: { head: 0, body: 7 }, items: [medkit, ammo, { itemId: 'cyberdeck-basic', name: 'Street Cyberdeck', kind: 'gear', qty: 1 }, { itemId: 'drug-focus', name: 'Focus Tabs', kind: 'consumable', qty: 1 }] },
+  netrunner: { cyber: [{ itemId: 'cw-neural-jacks', name: 'Neural Jacks' }], weapons: [light, fists], armor: { head: 0, body: 7 }, items: [medkit, ammo, { itemId: 'cyberdeck-basic', name: 'Street Cyberdeck', kind: 'gear', qty: 1 }, { itemId: 'drug-focus', name: 'Focus Tabs', kind: 'consumable', qty: 1 }] },
   tech: { weapons: [pistol, fists], armor: { head: 0, body: 9 }, items: [medkit, ammo, { itemId: 'tech-toolkit', name: 'Tech Toolkit', kind: 'gear', qty: 1 }, { itemId: 'security-scanner', name: 'Security Scanner', kind: 'gear', qty: 1 }] },
   medtech: { weapons: [light, fists], armor: { head: 0, body: 9 }, items: [{ ...medkit, qty: 3 }, ammo, { itemId: 'medtech-bag', name: 'Medtech Bag', kind: 'gear', qty: 1 }, { itemId: 'trauma-pack', name: 'Trauma Pack', kind: 'consumable', qty: 1 }] },
   fixer: { weapons: [pistol, fists], armor: { head: 0, body: 7 }, items: [medkit, ammo, { itemId: 'burner-agent', name: 'Burner Agent', kind: 'gear', qty: 2 }], eddies: 900 },
@@ -87,7 +87,7 @@ export function buildCharacter(c: CharacterInput, content?: ContentRegistry): Pl
     injuries: [], notes: c.notes,
     eddies: kit.eddies ?? STARTING_EDDIES, lifestyle: { name: 'Cube hotel', rent: 500 },
     inventory: kit.items.filter(i => !content || content.item(i.itemId)).map(i => ({ id: `start-${++n}`, ...i, equipped: false })),
-    luck: c.stats.LUCK, luckPrepared: 0, ip: 0, rep: 0, humanity: c.stats.EMP * 10, cyberware: [],
+    luck: c.stats.LUCK, luckPrepared: 0, ip: 0, rep: 0, humanity: c.stats.EMP * 10 - 2 * (kit.cyber?.length ?? 0), cyberware: (kit.cyber ?? []).map((x, i) => ({ id: `start-cw${i + 1}`, ...x })),
   }
 }
 

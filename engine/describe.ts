@@ -81,6 +81,14 @@ export function describeEvent(e: GameEvent, s?: GameState): string {
     case 'LocationEntered': return `${e.firstVisit ? 'Arrived for the first time at' : 'Back at'} ${e.name}`
     case 'LocationAdded': return `New place: ${e.name}`
     case 'VendorSet': return e.vendor ? `${e.name}: ${({ ripperdoc: 'a ripperdoc works here', both: 'gear and a ripperdoc here', gunshop: 'a gun shop', blackmarket: 'a black market (anything, at a price)', general: 'you can buy gear here' } as const)[e.vendor]}.` : `${e.name}: nobody sells anything here.`
+    case 'NetrunStarted': return `Jacked into ${e.target} (${e.security} security, ${e.floors} floors deep).`
+    case 'NetFloor': return `Net floor ${e.floor}/${e.of}: ${e.node}.`
+    case 'TraceChanged': return `Trace ${e.from} → ${e.to}/6 (${e.reason}).`
+    case 'IceAttacked': return e.hit ? `${e.ice} hits${e.black ? `: ${e.damage} damage to the brain (HP ${e.hpAfter})` : ': your position flagged'}.` : `${e.ice} lunges and misses.`
+    case 'IceDamaged': return `${e.ice} takes ${e.damage}${e.hpLeft <= 0 ? ' and derezzes' : ` (${e.hpLeft} left)`}.`
+    case 'NetControl': return `You own the ${e.control}${e.note ? `: ${e.note}` : ''}.`
+    case 'NetFile': return e.loot === 'paydata' ? `${e.name}: paydata, worth selling.` : e.loot === 'secret' ? `${e.name}: something someone wanted hidden (the GM decides what).` : `${e.name}: nothing useful.`
+    case 'NetrunEnded': return `Netrun ${e.outcome === 'done' ? 'complete' : e.outcome === 'traced' ? 'TRACED' : 'over'}: ${e.note}.`
     case 'CharacterCreated': return `${e.name}, ${e.role}, steps into the city.`
     case 'LifepathRolled': return `A past: ${e.entries.map(x => `${x.label.toLowerCase()} — ${x.text}`).join('; ')}.`
     case 'GigsPosted': return `New work on the board: ${e.offers.map(o => `"${o.title}" (${o.pay}eb, ${'⚠'.repeat(o.risk)})`).join('; ')}`

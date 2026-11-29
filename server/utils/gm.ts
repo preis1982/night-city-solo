@@ -4,6 +4,7 @@ import { DIFFICULTY_DV, STATS, type GameState } from '~~/engine/types'
 import type { ContentRegistry } from '~~/engine/content/registry'
 import { COMMON_SKILLS } from '~~/engine/skills'
 import { APPROACH_IDS, APPROACHES, stealthSummary } from '~~/engine/stealth'
+import { canJackIn, netSummary } from '~~/engine/netrun'
 import { currentStep, pathLabel } from '~~/engine/threads'
 import { assemble, bagSection, combatSection, eventLines, pcSection, peopleSection, sceneSection, threadsSection, type ContextReport, type Section } from './context'
 
@@ -38,6 +39,8 @@ export function gmChoices(state: GameState, content: ContentRegistry, playerText
     shop: [...content.items.values()].map(i => i.item).filter(i => i.kind !== 'loot'),
     bag: (state.pc.inventory ?? []).filter(i => i.kind === 'consumable'),
     ...threadOptions(state),
+    netrunning: state.netrun?.status === 'active',
+    canJackIn: !canJackIn(state),
   }
 }
 
@@ -150,6 +153,7 @@ function planSchema(c: ReturnType<typeof gmChoices>) {
   const loud = { type: 'object', properties: { kind: kind('go_loud'), reason: str() }, required: ['kind', 'reason'] }
   const abort = { type: 'object', properties: { kind: kind('abort_infiltration'), reason: str() }, required: ['kind', 'reason'] }
   const work = { type: 'object', properties: { kind: kind('look_for_work'), reason: str() }, required: ['kind', 'reason'] }
+  const jackIn = { type: 'object', properties: { kind: kind('jack_in'), target: str(), security: str({ enum: ['lax', 'standard', 'tight'] }), reason: str() }, required: ['kind', 'target', 'security', 'reason'] }
   const infiltrate = { type: 'object', properties: { kind: kind('infiltrate'), objective: str(), reason: str() }, required: ['kind', 'objective', 'reason'] }
   const threadPath = { type: 'object', properties: { kind: kind('thread_path'), path: str({ enum: c.stepPaths.length ? c.stepPaths : ['none'] }), reason: str() }, required: ['kind', 'path', 'reason'] }
   const planB = {
@@ -169,12 +173,16 @@ function planSchema(c: ReturnType<typeof gmChoices>) {
     ]
     return { type: 'object', properties: { rolls: { type: 'array', maxItems: 1, items: { anyOf: tacticalKinds } } }, required: ['rolls'] }
   }
+  if (c.netrunning) {
+    const net = { type: 'object', properties: { kind: kind('net'), action: str({ enum: ['backdoor', 'slide', 'zap', 'eyedee', 'control', 'jackout'] }), reason: str() }, required: ['kind', 'action', 'reason'] }
+    return { type: 'object', properties: { rolls: { type: 'array', maxItems: 1, items: { anyOf: [net, ...(c.asksQuestion ? [oracle] : [])] } } }, required: ['rolls'] }
+  }
   if (c.sneaking && !c.inCombat) {
     return { type: 'object', properties: { rolls: { type: 'array', maxItems: 1, items: { anyOf: [approach, loud, abort, ...(c.asksQuestion ? [oracle] : [])] } } }, required: ['rolls'] }
   }
   const kinds: object[] = c.inCombat
     ? [attack, move, cover, check, heal, ...(c.bag.length ? [useK] : []), ...(c.asksQuestion ? [oracle] : [])]
-    : [check, oracle, table, spawn, start, heal, restK, buyK, infiltrate, ...(c.bag.length ? [useK] : []), ...(c.places.length ? [travel] : []), ...(c.stepPaths.length ? [threadPath] : []), work, ...(c.planBSteps.length ? [planB] : [])]
+    : [check, oracle, table, spawn, start, heal, restK, buyK, infiltrate, ...(c.bag.length ? [useK] : []), ...(c.places.length ? [travel] : []), ...(c.stepPaths.length ? [threadPath] : []), work, ...(c.canJackIn ? [jackIn] : []), ...(c.planBSteps.length ? [planB] : [])]
   if (!c.inCombat && c.foes.length) kinds.push(attack)
   return {
     type: 'object',
@@ -186,7 +194,9 @@ function planSchema(c: ReturnType<typeof gmChoices>) {
 const PlanItem = z.object({
   path: z.string().optional(),
   step: z.string().optional(),
-  kind: z.enum(['look_for_work', 'thread_path', 'plan_b', 'check', 'oracle', 'table', 'spawn', 'attack', 'move', 'cover', 'start_combat', 'heal', 'rest', 'travel', 'buy', 'use_item', 'approach', 'go_loud', 'abort_infiltration', 'infiltrate', 'step', 'wait', 'distract', 'takedown', 'trick', 'complete']),
+  action: z.string().optional(),
+  security: z.string().optional(),
+  kind: z.enum(['net', 'jack_in', 'look_for_work', 'thread_path', 'plan_b', 'check', 'oracle', 'table', 'spawn', 'attack', 'move', 'cover', 'start_combat', 'heal', 'rest', 'travel', 'buy', 'use_item', 'approach', 'go_loud', 'abort_infiltration', 'infiltrate', 'step', 'wait', 'distract', 'takedown', 'trick', 'complete']),
   lethal: z.boolean().optional(),
   trick: z.enum(['hack', 'bluff', 'bribe']).optional(),
   approach: z.string().optional(),
@@ -267,7 +277,14 @@ Each turn the character does ONE thing:
 Examples: "I creep closer" → [{"kind":"step","reason":"creeping"}]; "I wait for him to turn around" → [{"kind":"wait","reason":"waiting"}]; "I choke out the guard" → [{"kind":"takedown","target":"<id>","lethal":false,"reason":"choke-out"}]`
 }
 
+function netPrompt() {
+  return `You are the Game Master's rules brain during a NETRUN (the character is jacked into a network). Output JSON.
+Turn what the player describes into ONE net action: "backdoor" = break a password gate or the root; "slide" = slip past ICE, or skip a file/control node; "zap" = attack ICE; "eyedee" = search a file node; "control" = take over a control node (cameras, doors, turrets); "jackout" = leave the Net.
+Examples: "I crack the gate" → [{"kind":"net","action":"backdoor","reason":"breaking the gate"}]; "I fry the ICE" → [{"kind":"net","action":"zap","reason":"attacking the ICE"}]; "I get out" → [{"kind":"net","action":"jackout","reason":"leaving"}]`
+}
+
 function systemPrompt(c: ReturnType<typeof gmChoices>, state?: GameState) {
+  if (c.netrunning) return netPrompt()
   if (c.tacticalStealth && !c.inCombat && state) return tacticalStealthPrompt(state)
   if (c.sneaking && !c.inCombat) return stealthPrompt()
   if (c.inCombat) return combatPrompt(c)
@@ -286,6 +303,7 @@ Use at most ${MAX_ROLLS} rolls, and often zero. Kinds:
 - "use_item": the character uses a consumable from their bag (med kit, stim).
 - "travel": the character goes to one of the known places (use its id from the WORLD notes). Use it whenever they head somewhere listed; it can be combined with an oracle about what they find there.
 - "infiltrate": the character wants to SNEAK IN somewhere guarded to do something (steal, plant, reach someone) without a fight. Give the objective. The engine then plans the stages.
+- "jack_in": the character (with a deck and neural jacks) jacks into a building's or device's network. Give the target and how well it's protected.
 - "look_for_work": the character asks fixers or contacts for a job / checks the gig board.
 - "thread_path": the player does one of the listed WAYS for a thread's current step (see THREAD STEPS). Give its id. The engine rolls/charges/starts the fight itself; do not add a separate check for it.
 - "plan_b": the player tries their OWN approach to a thread's current step (not one of the listed ways). Give the step id, the skill that fits and a difficulty. Allowed once per step: if it fails and no ways are left, the thread may hit a dead end.
@@ -339,6 +357,7 @@ function plannerSections(state: GameState, recentLog: ReturnType<typeof getLog>,
     { key: 'people', priority: 8, text: peopleSection(state, { secrets: false, cards: false }) },
     { key: 'combat', priority: 9, text: combatSection(state) },
     { key: 'stealth', priority: 10, text: stealthSummary(state) },
+    { key: 'netrun', priority: 10, text: netSummary(state) },
     { key: 'threads-here', priority: 6, text: threads.here },
     { key: 'thread-steps', priority: 8, text: gmChoicesSteps(state) },
     { key: 'places', priority: 5, text: places ? `KNOWN PLACES (for travel): ${places}` : '' },
@@ -368,6 +387,8 @@ export async function planTurn(state: GameState, content: ContentRegistry, recen
     let candidate: unknown
     switch (r.kind) {
       case 'look_for_work': candidate = { type: 'gig.board' }; break
+      case 'jack_in': candidate = { type: 'netrun.start', target: (r.target || r.reason || 'the local network').slice(0, 120), security: r.security ?? 'standard' }; break
+      case 'net': candidate = { type: 'netrun.act', action: r.action ?? 'backdoor' }; break
       case 'thread_path': {
         const [tid, sid, pid] = (r.path ?? '').split('/')
         if (!tid || !pid) { dropped.push('thread_path without a path'); continue }

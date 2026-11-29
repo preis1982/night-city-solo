@@ -38,6 +38,7 @@ export function sells(v: VendorType | 'anywhere' | undefined, item: Item): boole
 export function shopAccess(s: GameState): { vendor?: VendorType | 'anywhere', general: boolean, ripperdoc: boolean, markup: number, reason?: string, place?: string } {
   if (s.combat) return { general: false, ripperdoc: false, markup: 1, reason: 'No shopping in the middle of a fight' }
   if (s.stealth?.status === 'active') return { general: false, ripperdoc: false, markup: 1, reason: "You're sneaking: no shopping now" }
+  if (s.netrun?.status === 'active') return { general: false, ripperdoc: false, markup: 1, reason: "You're jacked in: jack out first" }
   if (!s.locationId) return { vendor: 'anywhere', general: true, ripperdoc: true, markup: 1 }
   const here = s.locations.find(l => l.id === s.locationId)
   const v = here?.vendor

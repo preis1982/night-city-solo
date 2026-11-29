@@ -48,6 +48,7 @@ const mode = computed(() => {
     const cur = s.combat.order[s.combat.turn]
     return { id: 'combat', label: '⚔ COMBAT', detail: `round ${s.combat.round}${cur?.id === 'pc' ? ' · your turn' : ''}` }
   }
+  if (s.netrun?.status === 'active') return { id: 'netrun', label: '⌁ IN THE NET', detail: `${s.netrun.target} · floor ${s.netrun.floor + 1}/${s.netrun.floors.length} · trace ${s.netrun.trace}/6` }
   if (s.stealth?.status === 'active') {
     const a = s.stealth.alert
     const level = a >= 4 ? 'alarmed' : a >= 2 ? 'suspicious' : 'calm'
@@ -583,6 +584,7 @@ onMounted(async () => {
       <section class="stack col-right">
         <StealthPanel v-if="state.stealth && (state.stealth.status === 'active' || !state.combat)" :state="state" :busy="busy || thinking" @turn="menuTurn" />
         <CombatPanel v-if="state.combat" :state="state" :busy="busy || thinking" :focused="focusedNpc" @act="act($event, autoNarrate)" />
+        <NetPanel v-if="state.netrun?.status === 'active' || !state.combat" :state="state" :busy="busy || thinking" @turn="menuTurn" />
         <GigPanel v-if="!state.combat && state.stealth?.status !== 'active'" :state="state" :busy="busy || thinking" @act="act($event, false)" @turn="menuTurn" />
         <ThreadsPanel :state="state" :busy="busy || thinking" :planning="planningThread" @turn="menuTurn" @act="act($event, false)" @plan="planSteps" />
         <CollapsiblePanel id="npcs" title="People">
@@ -675,6 +677,7 @@ onMounted(async () => {
 .app.mode-stealth-suspicious { --mode: var(--amber); }
 .app.mode-stealth-alarmed { --mode: #ff6a3d; }
 .app.mode-safehouse { --mode: var(--green); }
+.app.mode-netrun { --mode: var(--cyan); }
 .app:not(.mode-explore):not(.mode-none) :deep(.panel) { border-color: color-mix(in srgb, var(--mode) 22%, var(--line)); }
 @keyframes dying { 50% { background-color: #1a0a0f; } }
 .modebadge { font-size: 12px; font-weight: 700; letter-spacing: .08em; padding: 3px 10px; border-radius: 4px; border: 1px solid var(--mode); color: var(--mode); background: color-mix(in srgb, var(--mode) 12%, transparent); white-space: nowrap; }

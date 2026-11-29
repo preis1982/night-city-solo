@@ -1,6 +1,7 @@
 import type { GameEvent, GameState } from '~~/engine/types'
 import type { ChatMessage } from './ollama'
 import { stealthSummary } from '~~/engine/stealth'
+import { netSummary } from '~~/engine/netrun'
 import { assemble, combatSection, eventLines, pcSection, peopleSection, sceneSection, storySoFarInScene, threadsSection, worldSection, type Section } from './context'
 
 // Our own GM brief — no rulebook text. Rules live in the engine, not here.
@@ -97,6 +98,7 @@ export function buildNarratorContext(state: GameState, log: ReturnType<typeof ge
     { key: 'threads-elsewhere', priority: 5, text: threads.elsewhere },
     { key: 'combat', priority: 9, text: combatSection(state) },
     { key: 'stealth', priority: 10, text: stealthSummary(state) },
+    { key: 'netrun', priority: 10, text: netSummary(state) },
     { key: 'scene-so-far', priority: 8, text: digest },
     { key: 'last-narrations', priority: 7, text: recent },
     { key: 'latest', priority: 10, required: true, text: `LATEST ENGINE EVENTS (narrate these):\n${eventLines(state, latestTurns) || '(none)'}` },

@@ -13,6 +13,7 @@ import { addDays } from './healing'
 import { HealError, patchUp, pcCheck, rest, stabilize, treatInjury, type HealCtx } from './healing'
 import { createWorld, enterLocation, findLocation, WorldInputSchema } from './world'
 import { buildCharacter, CharacterInputSchema } from './chargen'
+import { netAct, NetError, startNetrun } from './netrun'
 import { acceptGig, changeRep, GigError, postBoard, settleGig } from './gigs'
 import { applyPlan, arrivedAt, attemptPath, checkDeadlines, improvise, markStepDone, resolvePendingFights, ThreadError, ThreadPlanSchema, type ThreadDeps } from './threads'
 import { buildMap, distance, MapInputSchema, stepTo, stepToward, type SceneMap } from './grid'
@@ -141,6 +142,8 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('thread.improvise'), id: z.string(), stepId: z.string().optional(), text: z.string().min(1).max(200), skill: z.string().min(1).max(40), difficulty: z.enum(Object.keys(DIFFICULTY_DV) as [Difficulty, ...Difficulty[]]) }),
   z.object({ type: z.literal('thread.planFailed'), id: z.string() }),
   z.object({ type: z.literal('gig.board') }),
+  z.object({ type: z.literal('netrun.start'), target: z.string().min(1).max(120), security: z.enum(['lax', 'standard', 'tight']).default('standard') }),
+  z.object({ type: z.literal('netrun.act'), action: z.enum(['backdoor', 'slide', 'zap', 'eyedee', 'control', 'jackout']) }),
   z.object({ type: z.literal('pc.create'), character: CharacterInputSchema }),
   z.object({ type: z.literal('lifepath.roll') }),
   z.object({ type: z.literal('gig.accept'), id: z.string() }),
@@ -211,7 +214,7 @@ export function dispatch(prev: GameState, action: Action, content: ContentRegist
   }
   catch (e) {
     if (e instanceof ActionError) throw e
-    if (e instanceof CombatError || e instanceof HealError || e instanceof EconomyError || e instanceof CyberError || e instanceof ThreadError || e instanceof GigError) throw new ActionError(e.message)
+    if (e instanceof CombatError || e instanceof HealError || e instanceof EconomyError || e instanceof CyberError || e instanceof ThreadError || e instanceof GigError || e instanceof NetError) throw new ActionError(e.message)
     // content errors (unknown table etc.) are the caller's problem, not a crash
     throw new ActionError((e as Error).message)
   }
@@ -800,6 +803,21 @@ const handlers: Handlers = {
     addThread(ctx, `Personal: ${goal.charAt(0).toUpperCase()}${goal.slice(1)}`, `What ${ctx.s.pc.name} has wanted for years. Grew up in ${entries[0]!.text}; ${entries[1]!.text}.`, goal, { locationIds: undefined })
     ctx.events.push({ type: 'LifepathRolled', entries, people, goal })
   },
+  'netrun.start': (ctx, a) => startNetrun(ctx.s, ctx.rng, ctx.content, ctx.events, a.target, a.security ?? 'standard'),
+  'netrun.act': (ctx, a) => netAct({
+    s: ctx.s, rng: ctx.rng, content: ctx.content, events: ctx.events,
+    gainPaydata: () => gainItem(econCtx(ctx), 'data-chip', 'Data Chip', 1, 'paydata from the Net'),
+    turretShot: () => {
+      if (!ctx.s.combat) return null
+      const foe = ctx.s.npcs.find(n => n.status === 'active' && n.hostile && ctx.s.combat!.order.some(c => c.id === n.id))
+      if (!foe) return null
+      const raw = roll(ctx.rng, '4d6').total
+      const loss = Math.max(0, raw - (foe.armor?.body ?? 0))
+      foe.hp = (foe.hp ?? 0) - loss
+      if (foe.hp < 1) foe.status = 'down'
+      return `turrets open up on ${foe.name}: ${loss} damage${foe.hp < 1 ? ', down' : ''}`
+    },
+  }, a.action),
   'gig.board': ctx => postBoard(ctx.s, ctx.content, ctx.rng, ctx.events, p => newId(ctx, p)),
   'gig.accept': (ctx, a) => { acceptGig(ctx.s, ctx.content, a.id, ctx.events, p => newId(ctx, p)) },
   'gig.decline': (ctx, a) => { ctx.s.gigOffers = (ctx.s.gigOffers ?? []).filter(o => o.id !== a.id) },

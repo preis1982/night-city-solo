@@ -315,6 +315,8 @@ export interface GameState {
   /** jobs on offer from the fixers, and the date they were posted */
   gigOffers?: GigOffer[]
   gigBoardDate?: string
+  /** a netrun in progress (or just finished) */
+  netrun?: import('./netrun').Netrun | null
   /** an active (or just finished) stealth infiltration */
   stealth?: import('./stealth').Infiltration | null
 }
@@ -397,6 +399,14 @@ export type GameEvent =
   | { type: 'LocationNoted', id: string, name: string, note: string }
   | { type: 'SafehouseSet', id: string, name: string, safe: boolean }
   | { type: 'VendorSet', id: string, name: string, vendor: VendorType | null }
+  | { type: 'NetrunStarted', target: string, security: string, floors: number }
+  | { type: 'NetFloor', floor: number, of: number, node: string, kind: string }
+  | { type: 'TraceChanged', from: number, to: number, reason: string }
+  | { type: 'IceAttacked', ice: string, black: boolean, hit: boolean, damage: number, hpAfter: number }
+  | { type: 'IceDamaged', ice: string, damage: number, hpLeft: number }
+  | { type: 'NetControl', control: string, note: string }
+  | { type: 'NetFile', name: string, loot: string }
+  | { type: 'NetrunEnded', outcome: 'done' | 'out' | 'traced', target: string, note: string }
   | { type: 'CharacterCreated', name: string, role: string }
   | { type: 'LifepathRolled', entries: { label: string, text: string }[], people: string[], goal: string }
   | { type: 'GigsPosted', offers: { id: string, title: string, pay: number, risk: number }[] }
