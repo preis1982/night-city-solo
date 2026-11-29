@@ -40,6 +40,8 @@ const nearestBand = (s: GameState) => {
 export function simulateFight(m: Matchup, seed: number, content: ContentRegistry, policy: Policy = 'smart') {
   let s = createInitialState('sim', seed)
   m.pc?.(s.pc)
+  // measure the honest worst case: today's last chance is already used
+  s.pc.lastChanceDate = s.date
   for (const f of m.foes) s = dispatch(s, { type: 'npc.spawn', template: f.template, count: f.count }, content).state
   s = dispatch(s, { type: 'combat.start' }, content).state
   let downed = false, healed = 0, outcome = 'ended', rounds = 1

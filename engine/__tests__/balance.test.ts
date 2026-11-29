@@ -24,3 +24,16 @@ describe('balance bands (careful player, 120 fights each)', () => {
     expect(hi['professional 17']!).toBeGreaterThan(lo['professional 17']! + 0.3)
   })
 })
+
+import { buildCharacter, suggestedBuild } from '../chargen'
+import { ROLES } from '../roles'
+describe('every role can survive solo play (encounter scaling + kits)', () => {
+  it('each starting role wins most street fights and a fair share of guard fights', () => {
+    for (const r of ROLES) {
+      const pc = buildCharacter(suggestedBuild(r.id, 'X'), content)
+      const as = (label: string) => ({ ...m(label), pc: (p: object) => Object.assign(p, structuredClone(pc)) })
+      expect(fightStats(as('3 street punks'), 80, content).win, `${r.id} vs 3 punks`).toBeGreaterThan(0.75)
+      expect(fightStats(as('2 corp security'), 80, content).win, `${r.id} vs 2 guards`).toBeGreaterThan(0.35)
+    }
+  })
+})

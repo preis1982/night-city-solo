@@ -15,6 +15,7 @@ import { createWorld, enterLocation, findLocation, WorldInputSchema } from './wo
 import { buildCharacter, CharacterInputSchema } from './chargen'
 import { netAct, NetError, startNetrun } from './netrun'
 import { heatFromEvents, heatTrouble } from './heat'
+import { scaleEncounter } from './encounter'
 import { setRules } from './rules'
 import { advancePhase, callContact, ContactError, isNight, phaseOf, travelCost } from './city'
 import { clocksFromEvents } from './clocks'
@@ -64,6 +65,7 @@ export const PcSchema = z.object({
   humanity: z.number().int().min(-50).max(200).optional(),
   cyberware: z.array(z.object({ id: z.string().max(30), itemId: z.string().max(60).optional(), name: z.string().min(1).max(80) })).max(40).optional(),
   rep: z.number().int().min(0).max(10).optional(),
+  lastChanceDate: z.string().max(20).optional(),
   lifepath: z.array(z.object({ label: z.string().max(40), text: z.string().max(300) })).max(12).optional(),
   buffs: z.array(z.object({ name: z.string().max(80), skills: z.array(z.string().max(40)).max(10), value: z.number().int().min(-5).max(5), scene: z.number().int(), crash: z.number().int().min(0).max(5) })).max(10).optional(),
   confiscated: z.array(z.object({ name: z.string().max(60), skill: z.string().max(40), damage: z.string().max(12), rof: z.number().int(), class: z.enum(['handgun', 'smg', 'shotgun', 'rifle', 'melee', 'brawl']).optional(), notes: z.string().max(200).optional() })).max(20).optional(),
@@ -323,9 +325,16 @@ function findNpc(ctx: Ctx, id: string) {
   return n
 }
 
-function spawnNpcs(ctx: Ctx, template: string, count: number, reason?: string, nameOverride?: string): Npc[] {
+function spawnNpcs(ctx: Ctx, template: string, count: number, reason?: string, nameOverride?: string, scale = false): Npc[] {
   const tpl = ctx.content.npc(template)
   if (!tpl) throw new ActionError(`Unknown NPC template "${template}"`)
+  let hp = tpl.hp
+  if (scale) {
+    const sc = scaleEncounter(ctx.s, ctx.content, tpl.tier, count)
+    if (sc.count < count || sc.hpFactor < 1) ctx.events.push({ type: 'EncounterScaled', template: tpl.name, from: count, to: sc.count, hpFactor: sc.hpFactor, strength: Math.round(sc.strength * 100) / 100 })
+    count = sc.count
+    hp = Math.max(1, Math.round(tpl.hp * sc.hpFactor))
+  }
   const base = nameOverride || tpl.name
   const existing = ctx.s.npcs.filter(n => n.templateId === tpl.id).length
   const made: Npc[] = []
@@ -334,7 +343,7 @@ function spawnNpcs(ctx: Ctx, template: string, count: number, reason?: string, n
     const name = count === 1 && !existing ? base : `${base} #${existing + i + 1}`
     const npc: Npc = {
       id, name, role: tpl.name, notes: [], lastSeenScene: ctx.s.scene?.no,
-      templateId: tpl.id, tier: tpl.tier, hp: tpl.hp, maxHp: tpl.hp, armor: { ...tpl.armor }, status: 'active', hostile: true,
+      templateId: tpl.id, tier: tpl.tier, hp, maxHp: hp, armor: { ...tpl.armor }, status: 'active', hostile: true,
     }
     ctx.s.npcs.push(npc)
     made.push(npc)
@@ -509,7 +518,7 @@ function threadDeps(ctx: Ctx): ThreadDeps {
       return true
     },
     fight: (template, count, reason) => {
-      const foes = spawnNpcs(ctx, template, count, reason)
+      const foes = spawnNpcs(ctx, template, count, reason, undefined, true)
       startCombat(combatCtx(ctx), foes.map(n => n.id))
     },
     newThread: (title, summary, goal) => addThread(ctx, title, summary, goal),
@@ -700,7 +709,7 @@ const handlers: Handlers = {
     if (ctx.s.scene?.locationId && findLocation(ctx.s, ctx.s.scene.locationId)?.mapLayout) mapForArrival(ctx, ctx.s.scene.locationId)
     // the heat catches up: hostiles show up (the GM decides how it plays out)
     const trouble = heatTrouble(ctx.s, ctx.rng, ctx.events)
-    if (trouble) spawnNpcs(ctx, trouble.template, trouble.count, `heat: ${trouble.who}`)
+    if (trouble) spawnNpcs(ctx, trouble.template, trouble.count, `heat: ${trouble.who}`, undefined, true)
   },
 
   'scene.close': (ctx, a) => {
@@ -980,7 +989,7 @@ const handlers: Handlers = {
   },
 
   'npc.spawn': (ctx, a) => {
-    spawnNpcs(ctx, a.template, a.count, a.reason, a.name)
+    spawnNpcs(ctx, a.template, a.count, a.reason, a.name, true)
   },
 
   // reloading takes your turn in a fight; out of a fight it's free

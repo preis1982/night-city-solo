@@ -119,6 +119,7 @@ describe('taken out (when the character drops)', () => {
       let s = createInitialState('t', seed)
       s.pc.hp = 3
       s.pc.armor = { head: 0, body: 0 }
+      s.pc.lastChanceDate = s.date
       ;({ state: s } = run(s, { type: 'npc.spawn', template, count: 2 }, { type: 'combat.start' }))
       for (let i = 0; i < 60 && s.combat; i++) {
         const r = run(s, s.pc.hp < 1 ? { type: 'combat.advance' } : { type: 'combat.cover' })
@@ -255,5 +256,22 @@ describe('crew', () => {
     expect(() => run(s, { type: 'crew.recruit', id: s.npcs[0]!.id })).toThrow(/friendly/)
     s = run(s, { type: 'npc.update', id: s.npcs[0]!.id, attitude: 'friendly' }, { type: 'crew.recruit', id: s.npcs[0]!.id }).state
     expect(s.crew).toHaveLength(1)
+  })
+})
+
+describe('solo play balance', () => {
+  it('last chance: once a day, Luck turns a death into being taken out', () => {
+    let saved = 0
+    for (let seed = 1; seed < 40 && !saved; seed++) {
+      let s = createInitialState('lc', seed)
+      s.pc.hp = 2; s.pc.armor = { head: 0, body: 0 }
+      s = run(s, { type: 'npc.spawn', template: 'cyberpsycho', count: 1 }, { type: 'combat.start' }).state
+      for (let i = 0; i < 40 && s.combat; i++) {
+        const r = run(s, s.pc.hp < 1 ? { type: 'combat.advance' } : { type: 'combat.cover' })
+        s = r.state
+        if (r.events.some(e => e.type === 'LastChance')) { saved++; expect(s.pc.dead).toBeFalsy(); expect(s.pc.luck).toBe(0); expect(s.pc.hp).toBe(1) }
+      }
+    }
+    expect(saved).toBe(1)
   })
 })

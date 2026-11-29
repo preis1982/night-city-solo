@@ -20,6 +20,8 @@ export function describeEvent(e: GameEvent, s?: GameState): string {
     case 'TimeChanged': return `It's ${e.to} now (${e.reason}).`
     case 'Travelled': return `To ${e.to} by ${e.how}${e.cost ? `, ${e.cost}eb` : ''}.`
     case 'ContactCalled': return `Called ${e.name} (${e.ask === 'info' ? 'asking around' : 'asking a favour'}): ${e.result}.`
+    case 'EncounterScaled': return e.to < e.from ? `(Only ${e.to} ${e.template}${e.to > 1 ? 's' : ''} instead of ${e.from}: scaled to your strength.)` : `(${e.template} scaled to your strength.)`
+    case 'LastChance': return `LAST CHANCE: you burn ${e.luckSpent} Luck and cling on. You don't die today.`
     case 'Flatlined': return `${e.name} FLATLINES${e.killedBy ? `, killed by ${e.killedBy}` : ''}. The city doesn't stop.`
     case 'Succession': return `${e.fallen} is remembered. ${e.next} picks up where they left off.`
     case 'GuardsRadioed': return `${e.by} radios it in (${e.what}): ${e.called.join(', ')} ${e.called.length > 1 ? 'are' : 'is'} coming to look.`

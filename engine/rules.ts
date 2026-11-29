@@ -95,6 +95,10 @@ export const RulesSchema = z.object({
     throwDv: Band.default({ melee: 15, close: 13, medium: 15, far: 19 }),
     dodgeRef: z.number().int().default(8),
     civilianHp: z.number().int().default(25),
+    /** shrink hostile groups to a weaker character's fighting strength (solo play) */
+    encounterScaling: z.boolean().default(true),
+    /** once per in-game day, a failed death save can burn all remaining Luck: taken out instead of killed */
+    lastChance: z.boolean().default(true),
   }).prefault({}),
   healing: z.object({
     firstAidDv: z.number().int().default(13),

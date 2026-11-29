@@ -287,6 +287,27 @@ function startTurn(ctx: CombatCtx) {
     const survived = d <= target
     ctx.events.push({ type: 'DeathSave', roll: d, target, survived })
     ctx.s.pc.deathSaves = survived ? made + 1 : -1
+    // last chance (solo house rule): once a day, all your remaining Luck keeps you alive; the winners take you out instead
+    const luck = ctx.s.pc.luck ?? 0
+    if (!survived && R().combat.lastChance && luck > 0 && ctx.s.pc.lastChanceDate !== ctx.s.date) {
+      ctx.s.pc.luck = 0
+      ctx.s.pc.lastChanceDate = ctx.s.date
+      ctx.s.pc.deathSaves = 0
+      ctx.events.push({ type: 'LastChance', luckSpent: luck })
+      const foes = activeHostiles(ctx).filter(n => ctx.s.combat!.order.some(o => o.id === n.id))
+      if (foes.length) {
+        const by = foes[0]!
+        const arrests = foes.some(n => (n.templateId && ctx.content.npc(n.templateId)?.behavior.includes('arrests')))
+        let lost: string[]
+        let threadId: string | undefined
+        if (arrests && ctx.newThread) ({ lost, threadId } = captured(ctx.s, by, { newThread: ctx.newThread }))
+        else lost = robbed(ctx.s)
+        for (const n of foes) n.hostile = false
+        ctx.s.combat = null
+        ctx.events.push({ type: 'TakenOut', fate: threadId ? 'captured' : 'robbed', by: by.name, lost, threadId })
+        ctx.events.push({ type: 'CombatEnded', outcome: 'defeat' })
+      }
+    }
   }
 }
 
@@ -502,7 +523,7 @@ export function startCombat(ctx: CombatCtx, npcIds?: string[]) {
   }
   ctx.events.push({ type: 'CombatStarted', order: order.map(o => ({ id: o.id, name: nameOf(ctx, o.id), initiative: o.initiative, roll: o.roll, band: o.band })) })
   startTurn(ctx)
-  if (current(ctx).id !== 'pc') {
+  if (ctx.s.combat && current(ctx).id !== 'pc') {
     npcTurn(ctx, current(ctx))
     advance(ctx)
   }

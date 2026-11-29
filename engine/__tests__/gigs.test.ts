@@ -126,7 +126,7 @@ describe('death and the next character', () => {
   const dead = () => {
     for (let seed = 1; seed < 60; seed++) {
       let s = createInitialState('d', seed)
-      s.pc.hp = 2; s.pc.armor = { head: 0, body: 0 }
+      s.pc.hp = 2; s.pc.armor = { head: 0, body: 0 }; s.pc.lastChanceDate = s.date
       s = run(s, { type: 'npc.spawn', template: 'cyberpsycho', count: 1 }, { type: 'combat.start' }).state
       for (let i = 0; i < 40 && s.combat; i++) s = run(s, s.pc.hp < 1 ? { type: 'combat.advance' } : { type: 'combat.cover' }).state
       if (s.pc.dead) return s

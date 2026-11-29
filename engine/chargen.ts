@@ -31,15 +31,15 @@ const medkit = { itemId: 'med-kit', name: 'Med Kit', kind: 'consumable' as const
 const ammo = { itemId: 'ammo-pistol', name: 'Pistol Ammo (box)', kind: 'ammo' as const, qty: 4 }
 export const KITS: Record<string, Kit> = {
   solo: { weapons: [pistol, { name: 'Pump Shotgun', skill: 'Shoulder Arms', damage: '5d6', rof: 1, class: 'shotgun' }, knife, fists], armor: { head: 11, body: 11 }, items: [medkit, ammo, { itemId: 'ammo-shells', name: 'Shotgun Shells (box)', kind: 'ammo', qty: 1 }] },
-  netrunner: { cyber: [{ itemId: 'cw-neural-jacks', name: 'Neural Jacks' }], weapons: [light, fists], armor: { head: 0, body: 7 }, items: [medkit, ammo, { itemId: 'cyberdeck-basic', name: 'Street Cyberdeck', kind: 'gear', qty: 1 }, { itemId: 'drug-focus', name: 'Focus Tabs', kind: 'consumable', qty: 1 }] },
-  tech: { weapons: [pistol, fists], armor: { head: 0, body: 9 }, items: [medkit, ammo, { itemId: 'tech-toolkit', name: 'Tech Toolkit', kind: 'gear', qty: 1 }, { itemId: 'security-scanner', name: 'Security Scanner', kind: 'gear', qty: 1 }] },
-  medtech: { weapons: [light, fists], armor: { head: 0, body: 9 }, items: [{ ...medkit, qty: 3 }, ammo, { itemId: 'medtech-bag', name: 'Medtech Bag', kind: 'gear', qty: 1 }, { itemId: 'trauma-pack', name: 'Trauma Pack', kind: 'consumable', qty: 1 }] },
-  fixer: { weapons: [pistol, fists], armor: { head: 0, body: 7 }, items: [medkit, ammo, { itemId: 'burner-agent', name: 'Burner Agent', kind: 'gear', qty: 2 }], eddies: 900 },
-  exec: { weapons: [light, fists], armor: { head: 0, body: 7 }, items: [medkit, ammo], eddies: 1200 },
+  netrunner: { cyber: [{ itemId: 'cw-neural-jacks', name: 'Neural Jacks' }], weapons: [pistol, fists], armor: { head: 0, body: 11 }, items: [medkit, ammo, { itemId: 'cyberdeck-basic', name: 'Street Cyberdeck', kind: 'gear', qty: 1 }, { itemId: 'drug-focus', name: 'Focus Tabs', kind: 'consumable', qty: 1 }] },
+  tech: { weapons: [pistol, fists], armor: { head: 0, body: 11 }, items: [medkit, ammo, { itemId: 'tech-toolkit', name: 'Tech Toolkit', kind: 'gear', qty: 1 }, { itemId: 'security-scanner', name: 'Security Scanner', kind: 'gear', qty: 1 }] },
+  medtech: { weapons: [pistol, fists], armor: { head: 0, body: 11 }, items: [{ ...medkit, qty: 3 }, ammo, { itemId: 'medtech-bag', name: 'Medtech Bag', kind: 'gear', qty: 1 }, { itemId: 'trauma-pack', name: 'Trauma Pack', kind: 'consumable', qty: 1 }] },
+  fixer: { weapons: [pistol, fists], armor: { head: 0, body: 11 }, items: [medkit, ammo, { itemId: 'burner-agent', name: 'Burner Agent', kind: 'gear', qty: 2 }], eddies: 900 },
+  exec: { weapons: [pistol, fists], armor: { head: 0, body: 11 }, items: [medkit, ammo], eddies: 1200 },
   lawman: { weapons: [pistol, { name: 'Shock Baton', skill: 'Melee Weapon', damage: '2d6', rof: 2, class: 'melee' }, fists], armor: { head: 9, body: 11 }, items: [medkit, ammo] },
-  media: { weapons: [light, fists], armor: { head: 0, body: 7 }, items: [medkit, ammo, { itemId: 'binoculars', name: 'Smart Binoculars', kind: 'gear', qty: 1 }], eddies: 700 },
+  media: { weapons: [pistol, fists], armor: { head: 0, body: 11 }, items: [medkit, ammo, { itemId: 'binoculars', name: 'Smart Binoculars', kind: 'gear', qty: 1 }], eddies: 700 },
   nomad: { weapons: [pistol, { name: 'Pump Shotgun', skill: 'Shoulder Arms', damage: '5d6', rof: 1, class: 'shotgun' }, knife, fists], armor: { head: 0, body: 11 }, items: [medkit, ammo, { itemId: 'climbing-kit', name: 'Climbing Kit', kind: 'gear', qty: 1 }] },
-  rockerboy: { weapons: [pistol, fists], armor: { head: 0, body: 7 }, items: [medkit, ammo, { itemId: 'drug-silk', name: 'Silk', kind: 'consumable', qty: 1 }], eddies: 700 },
+  rockerboy: { weapons: [pistol, fists], armor: { head: 0, body: 11 }, items: [medkit, ammo, { itemId: 'drug-silk', name: 'Silk', kind: 'consumable', qty: 1 }], eddies: 700 },
 }
 
 export const CharacterInputSchema = z.object({

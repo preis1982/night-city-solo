@@ -256,6 +256,8 @@ export interface PlayerCharacter {
   rep?: number
   /** drugs in the system: bonus to some skills during one scene ("*" = every check) */
   buffs?: { name: string, skills: string[], value: number, scene: number, crash: number }[]
+  /** the date the last-chance rule was used (once a day) */
+  lastChanceDate?: string
   /** flatlined: only a new character can go on */
   dead?: boolean
   killedBy?: string
@@ -395,6 +397,8 @@ export type GameEvent =
   | { type: 'TimeChanged', from: string, to: string, reason: string }
   | { type: 'Travelled', to: string, how: string, cost: number }
   | { type: 'ContactCalled', id: string, name: string, ask: 'info' | 'favor', result: string, threadId?: string }
+  | { type: 'EncounterScaled', template: string, from: number, to: number, hpFactor: number, strength: number }
+  | { type: 'LastChance', luckSpent: number }
   | { type: 'Flatlined', name: string, killedBy?: string }
   | { type: 'Succession', fallen: string, next: string, avengeThreadId?: string }
   | { type: 'GuardsRadioed', by: string, called: string[], what: string }
