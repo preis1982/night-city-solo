@@ -300,4 +300,8 @@ textarea { width: 100%; }
 .mini { padding: 1px 8px; font-size: 12px; }
 .pulse { animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .5; } }
+@media (max-width: 760px) {
+  .field, .field.wide { grid-template-columns: 1fr; gap: 2px; padding: 4px; }
+  .skills, .grid, .bal { display: block; overflow-x: auto; }
+}
 </style>

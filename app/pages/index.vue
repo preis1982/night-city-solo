@@ -199,6 +199,22 @@ async function travel(l: { id: string, name: string }) {
   worldRef.value?.load()
 }
 
+// ---- phones ----
+const MTABS = [
+  { id: 'story', label: 'Story', icon: '✎' }, { id: 'scene', label: 'Scene', icon: '⌖' }, { id: 'me', label: 'Me', icon: '☺' },
+  { id: 'jobs', label: 'Jobs', icon: '★' }, { id: 'people', label: 'People', icon: '☷' },
+] as const
+const mtab = ref<typeof MTABS[number]['id']>('story')
+const menuOpen = ref(false)
+const isPhone = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 760px)').matches
+function scrollTop() { if (mtab.value !== 'story') nextTick(() => document.querySelector('main.grid')?.scrollTo({ top: 0 })) ; else scrollDown() }
+// a fight, an infiltration or a netrun starting puts the controls in front of you
+watch(() => mode.value.id, (now, before) => {
+  if (!isPhone()) return
+  const action = (m: string) => m === 'combat' || m === 'netrun' || m.startsWith('stealth')
+  if (action(now) && !action(before ?? '')) mtab.value = 'scene'
+})
+
 const planningThread = ref<string | null>(null)
 /** Steps for new threads are worked out in the background: pick them up when they land (polls a few times, then stops). */
 let stepPoll: ReturnType<typeof setTimeout> | null = null
@@ -384,6 +400,9 @@ onMounted(async () => {
   <div class="app" :class="`mode-${mode.id}`">
     <header class="top">
       <h1><span class="neon">NIGHT CITY</span> SOLO</h1>
+      <div v-if="mode.label" class="modebadge mobileonly" :title="mode.detail">{{ mode.label }}</div>
+      <button class="burger mobileonly" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">☰</button>
+      <div class="hdr-more" :class="{ open: menuOpen }" @click="($event.target as HTMLElement).closest('button, a') && (menuOpen = false)">
       <div class="row">
         <select :value="currentId ?? ''" @change="open(($event.target as HTMLSelectElement).value)">
           <option value="" disabled>— campaign —</option>
@@ -397,7 +416,7 @@ onMounted(async () => {
         <button :class="{ on: view === 'world' }" @click="view = 'world'">World</button>
         <button :class="{ on: view === 'journal' }" @click="view = 'journal'">Journal</button>
       </div>
-      <div v-if="mode.label" class="modebadge" :title="mode.detail">{{ mode.label }} <span>{{ mode.detail }}</span></div>
+      <div v-if="mode.label" class="modebadge desktoponly" :title="mode.detail">{{ mode.label }} <span>{{ mode.detail }}</span></div>
       <div v-if="state" class="clocktime" :title="`${state.date}: closing a scene moves time on; resting wakes you in the morning`">{{ ({ morning: '🌅', day: '☀', evening: '🌆', night: '🌙' } as Record<string, string>)[state.time ?? 'day'] }} {{ state.time ?? 'day' }}</div>
       <div v-if="heatList.length" class="heat" :title="'Heat: who is looking for you. Lie low (rest) to cool it; a safehouse cools it faster.'">
         <span v-for="h in heatList" :key="h.who" :class="{ hot: h.value >= 7 }">🔥 {{ h.name }} {{ h.value }}</span>
@@ -405,6 +424,8 @@ onMounted(async () => {
       <AppNav />
       <div class="status" :class="health?.ollama.ok ? 'ok' : 'bad'" :title="health?.ollama.error ?? health?.ollama.url">
         ● {{ health?.ollama.model ?? 'ollama' }}
+      </div>
+      <div class="mobileonly small dim credit">Oracle tables: <a href="https://inflatablestudios.itch.io/one-page-solo-engine" target="_blank">One Page Solo Engine</a> by Karl Hendricks, CC-BY-SA 4.0 (domains renamed).</div>
       </div>
     </header>
     <div v-if="state?.pc.dead" class="flatline">
@@ -457,11 +478,11 @@ onMounted(async () => {
       <JournalView :campaign-id="currentId" @changed="open(currentId)" />
     </main>
 
-    <main v-else-if="state" class="grid">
+    <main v-else-if="state" class="grid" :class="`m-${mtab}`">
       <!-- left: character + scene + manual tools -->
       <section class="stack col-left">
-        <CharacterPanel :pc="state.pc" :busy="busy" :campaign="currentId ?? ''" @act="act($event)" />
-        <CollapsiblePanel id="scene" title="Scene">
+        <CharacterPanel data-m="me" :pc="state.pc" :busy="busy" :campaign="currentId ?? ''" @act="act($event)" />
+        <CollapsiblePanel id="scene" title="Scene" data-m="scene">
           <template #summary>
             <span v-if="state.scene" class="sumtext">#{{ state.scene.no }} {{ state.scene.title }}</span>
           </template>
@@ -520,7 +541,7 @@ onMounted(async () => {
           <div class="dim small">chaos <b class="neon">{{ state.chaos }}</b>/9 · turn {{ state.turn }}</div>
         </CollapsiblePanel>
 
-        <CollapsiblePanel id="manual" title="Manual tools" :open="false">
+        <CollapsiblePanel id="manual" title="Manual tools" :open="false" data-m="people">
           <template #summary><span class="dim small sumtext">oracle · focus · GM moves · dice</span></template>
           <h2>Oracle</h2>
           <select :value="state.settings?.oracle" :disabled="busy" @change="act({ type: 'settings.set', oracle: ($event.target as HTMLSelectElement).value })">
@@ -595,13 +616,13 @@ onMounted(async () => {
 
       <!-- right: fight + threads + npcs + compendium -->
       <section class="stack col-right">
-        <StealthPanel v-if="state.stealth && (state.stealth.status === 'active' || !state.combat)" :state="state" :busy="busy || thinking" @turn="menuTurn" />
-        <CombatPanel v-if="state.combat" :state="state" :busy="busy || thinking" :focused="focusedNpc" @act="act($event, autoNarrate)" />
-        <NetPanel v-if="state.netrun?.status === 'active' || !state.combat" :state="state" :busy="busy || thinking" @turn="menuTurn" />
-        <CrewPanel :state="state" :busy="busy || thinking" :templates="content?.npcs ?? []" @act="act($event, false)" @turn="menuTurn" />
-        <GigPanel v-if="!state.combat && state.stealth?.status !== 'active'" :state="state" :busy="busy || thinking" @act="act($event, false)" @turn="menuTurn" />
-        <ThreadsPanel :state="state" :busy="busy || thinking" :planning="planningThread" @turn="menuTurn" @act="act($event, false)" @plan="planSteps" />
-        <CollapsiblePanel id="npcs" title="People">
+        <StealthPanel data-m="scene" v-if="state.stealth && (state.stealth.status === 'active' || !state.combat)" :state="state" :busy="busy || thinking" @turn="menuTurn" />
+        <CombatPanel data-m="scene" v-if="state.combat" :state="state" :busy="busy || thinking" :focused="focusedNpc" @act="act($event, autoNarrate)" />
+        <NetPanel data-m="scene" v-if="state.netrun?.status === 'active' || !state.combat" :state="state" :busy="busy || thinking" @turn="menuTurn" />
+        <CrewPanel data-m="me" :state="state" :busy="busy || thinking" :templates="content?.npcs ?? []" @act="act($event, false)" @turn="menuTurn" />
+        <GigPanel data-m="jobs" v-if="!state.combat && state.stealth?.status !== 'active'" :state="state" :busy="busy || thinking" @act="act($event, false)" @turn="menuTurn" />
+        <ThreadsPanel data-m="jobs" :state="state" :busy="busy || thinking" :planning="planningThread" @turn="menuTurn" @act="act($event, false)" @plan="planSteps" />
+        <CollapsiblePanel id="npcs" title="People" data-m="people">
           <template #summary><span class="dim small sumtext">{{ state.npcs.filter(x => x.status !== 'dead').length }}</span></template>
           <div v-for="n in state.npcs.filter(x => x.status !== 'dead')" :id="`npc-${n.id}`" :key="n.id" class="item" :class="[n.tier, { focused: focusedNpc === n.id }]">
             <div class="small">{{ n.name }} <span class="dim">{{ n.templateId ? n.tier : n.role }}</span><span v-if="n.ally" class="allytag"> · crew</span>
@@ -623,13 +644,21 @@ onMounted(async () => {
             </div>
           </details>
         </CollapsiblePanel>
-        <ShopPanel v-if="shop.general || shop.ripperdoc" :state="state" :items="content?.items ?? []" :access="shop" :busy="busy || thinking" @act="act($event, false)" />
+        <ShopPanel data-m="me" v-if="shop.general || shop.ripperdoc" :state="state" :items="content?.items ?? []" :access="shop" :busy="busy || thinking" @act="act($event, false)" />
       </section>
     </main>
 
     <main v-else class="empty dim">Create or pick a campaign to jack in.</main>
 
-    <footer class="dim small">
+    <!-- phones: one thing at a time -->
+    <nav v-if="state && view === 'play'" class="mtabs mobileonly">
+      <button v-for="t in MTABS" :key="t.id" :class="{ on: mtab === t.id, alert: t.id === 'scene' && ['combat', 'dying', 'netrun'].includes(mode.id) || (t.id === 'scene' && mode.id.startsWith('stealth')) }" @click="mtab = t.id; scrollTop()">
+        <span class="ic">{{ t.icon }}</span><span>{{ t.label }}</span>
+      </button>
+    </nav>
+
+    <footer class="dim small" :class="{ desktoponly: !!state && view === 'play' }">
+
       Oracle tables: <a href="https://inflatablestudios.itch.io/one-page-solo-engine" target="_blank">One Page Solo Engine</a> by Karl Hendricks, CC-BY-SA 4.0 (domains renamed).
     </footer>
   </div>
@@ -708,6 +737,43 @@ onMounted(async () => {
 .safetag { color: var(--green); }
 .vendorsel { padding: 1px 4px; font-size: 12px; }
 .allytag { color: var(--success); }
+.mobileonly { display: none; }
+.hdr-more { display: contents; }
+@media (max-width: 760px) {
+  .mobileonly { display: revert; }
+  .desktoponly { display: none !important; }
+  .app { height: 100dvh; }
+  .top { gap: 8px; padding: 8px 10px; flex-wrap: nowrap; position: relative; }
+  .top h1 { font-size: 14px; white-space: nowrap; }
+  .top .modebadge { font-size: 11px; padding: 2px 6px; }
+  .burger { padding: 4px 10px; font-size: 16px; }
+  .hdr-more { display: none; }
+  .hdr-more.open { display: flex; flex-direction: column; align-items: stretch; gap: 8px; position: absolute; top: 100%; left: 0; right: 0; z-index: 30; background: var(--panel); border-bottom: 1px solid var(--line); padding: 10px; }
+  .hdr-more.open .row, .hdr-more.open :deep(.appnav) { flex-wrap: wrap; }
+  .hdr-more.open select { flex: 1; min-width: 0; }
+  .grid { display: block !important; padding: 8px !important; overflow-y: auto; flex: 1; min-height: 0; }
+  .grid > section { display: flex; flex-direction: column; gap: 8px; max-width: none !important; }
+  .grid :deep([data-m]) { display: none; }
+  .grid.m-me :deep([data-m~="me"]), .grid.m-scene :deep([data-m~="scene"]), .grid.m-jobs :deep([data-m~="jobs"]), .grid.m-people :deep([data-m~="people"]) { display: flex; }
+  .grid:not(.m-story) .col-log { display: none; }
+  .grid:not(.m-scene) .col-map { display: none; }
+  .grid.m-story { overflow: hidden; display: flex !important; flex-direction: column; }
+  .grid.m-story .col-left, .grid.m-story .col-right, .grid.m-story .col-map { display: none; }
+  .grid.m-story .col-log { flex: 1; min-height: 0; height: 100%; padding: 8px; }
+  .col-map { --map-cell: min(26px, calc((100vw - 40px) / 16)) !important; max-width: 100% !important; overflow-x: auto; }
+  .mtabs { display: flex; border-top: 1px solid var(--line); background: var(--panel); padding-bottom: env(safe-area-inset-bottom); }
+  .mtabs button { flex: 1; border: 0; border-radius: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 0 8px; font-size: 11px; color: var(--dim); }
+  .mtabs button .ic { font-size: 17px; }
+  .mtabs button.on { color: var(--accent); }
+  .mtabs button.alert:not(.on) { color: var(--mode); }
+  .flatline { margin: 8px; }
+  .composer { flex-wrap: wrap; gap: 6px; padding-top: 6px; }
+  .composer textarea { flex: 1 1 100% !important; font-size: 16px; min-height: 60px; }
+  .composer > .stack { flex-direction: row !important; flex: 1 1 auto; }
+  .composer .primary { flex: 1; padding: 8px; font-size: 15px; }
+  .narration { margin-left: 0; font-size: 16px; }
+  .gmnote { font-size: 12px; }
+}
 .clocktime { font-size: 12px; color: var(--dim); white-space: nowrap; }
 .heat { display: flex; gap: 8px; font-size: 12px; color: var(--warn); white-space: nowrap; }
 .heat .hot { color: var(--danger); font-weight: 700; }

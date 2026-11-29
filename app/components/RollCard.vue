@@ -265,4 +265,9 @@ function tableRoll(first: string | undefined, name: string) {
 .card.table .result { font-size: 14px; color: var(--text); }
 .card.table .sub { font-size: 11px; color: var(--faint); padding: 0 10px 4px 20px; }
 .card.table .body:empty { display: none; }
+@media (max-width: 760px) {
+  .card { margin-left: 0; max-width: none; }
+  .turn { display: none; }
+  .event { font-size: 12px; }
+}
 </style>

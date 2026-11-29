@@ -187,4 +187,11 @@ h2 span { text-transform: none; letter-spacing: 0; margin-left: 6px; }
 .pulse { animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .5; } }
 @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+@media (max-width: 760px) {
+  .grid { padding: 8px; }
+  .stats { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .stat .row { flex-wrap: nowrap; gap: 2px; }
+  .stat .mini { padding: 0 5px; }
+  .skills { grid-template-columns: 1fr; }
+}
 </style>

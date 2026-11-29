@@ -43,3 +43,10 @@ h2 { font-size: 12px; text-transform: uppercase; color: var(--dim); margin-botto
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px; }
 /* thin, unobtrusive scrollbars */
 * { scrollbar-width: thin; scrollbar-color: #343b50 transparent; }
+/* phones: page headers wrap, the nav goes on its own line */
+@media (max-width: 760px) {
+  .top { flex-wrap: wrap; gap: 8px; padding: 8px 10px; }
+  .top h1 { font-size: 14px; }
+  .appnav { flex-wrap: wrap; }
+  input, select, textarea { font-size: 16px; } /* stops iOS zooming into fields */
+}
