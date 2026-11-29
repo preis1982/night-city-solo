@@ -30,10 +30,10 @@ function toggle() {
 .cpanel { display: flex; flex-direction: column; gap: 8px; }
 .cpanel.closed { padding-bottom: 8px; }
 .chead { display: flex; align-items: center; gap: 6px; min-height: 22px; }
-.ctoggle { flex: 1; display: flex; align-items: center; gap: 6px; border: 0; background: none; padding: 0; text-align: left; min-width: 0; color: inherit; }
+.ctoggle { flex: 1; display: flex; align-items: center; gap: 6px; border: 0; background: none; padding: 0; text-align: left; min-width: 0; color: inherit; overflow: hidden; }
 .ctoggle:hover h2, .ctoggle:hover .chev { color: var(--text); }
 .ctoggle h2 { margin: 0; white-space: nowrap; }
 .chev { color: var(--dim); width: 10px; font-size: 11px; }
-.cactions { display: flex; gap: 4px; align-items: center; }
+.cactions { display: flex; gap: 4px; align-items: center; flex: none; }
 .cbody { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 </style>

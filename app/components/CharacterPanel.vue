@@ -58,7 +58,7 @@ const inventory = computed(() => [...(props.pc.inventory ?? [])].sort((a, b) => 
 <template>
   <CollapsiblePanel id="character" title="Character">
     <template #summary>
-      <span class="sumline"><b class="neon">{{ pc.name }}</b> <span class="dim">{{ role?.name ?? pc.role }} {{ rank }}</span> <span class="eb" :class="{ debt: (pc.eddies ?? 0) < 0 }">{{ pc.eddies ?? 0 }}eb</span></span>
+      <span class="sumline"><b class="neon">{{ pc.name }}</b> <span class="eb" :class="{ debt: (pc.eddies ?? 0) < 0 }" title="eddies">{{ pc.eddies ?? 0 }}eb</span> <span class="dim rolebit">{{ role?.name ?? pc.role }} {{ rank }}</span></span>
     </template>
     <template #actions>
       <button v-if="!editing" class="mini" @click="startEdit">edit</button>
@@ -205,7 +205,9 @@ const inventory = computed(() => [...(props.pc.inventory ?? [])].sort((a, b) => 
 .heal { gap: 4px; align-items: center; }
 .danger { border-color: var(--red); color: var(--red); }
 .eb { color: var(--green); }
-.sumline { margin-left: 4px; font-size: 13px; display: inline-flex; gap: 6px; align-items: baseline; text-transform: none; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sumline { margin-left: 4px; font-size: 13px; display: inline-flex; gap: 6px; align-items: baseline; text-transform: none; letter-spacing: 0; white-space: nowrap; overflow: hidden; min-width: 0; }
+.sumline b, .sumline .eb { flex: none; }
+.rolebit { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .bars { display: flex; flex-direction: column; gap: 3px; }
 .ctabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); }
 .ctabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 3px 8px; font-size: 12px; color: var(--dim); text-transform: capitalize; }
