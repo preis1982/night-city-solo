@@ -1,0 +1,230 @@
+# Original gig templates for this app (CC-BY-SA 4.0). {client} {place} and each gig's pools are filled in when posted.
+gigs:
+  - id: gig.retrieval
+    kind: retrieval
+    title: "Get back the {thing}"
+    summary: "{client} lost a {thing} to {holder}. They want it back, no questions."
+    goal: "Bring the {thing} back to {client}"
+    risk: 1
+    pay: 600
+    pools: { thing: [data chip, prototype optic, ledger drive, family heirloom, keycard set], holder: [a pawn broker, a street gang, a junkie fence, a rival courier] }
+    fallout: { title: "{holder} knows your face", summary: "The failed retrieval made you a name to {holder}.", goal: "Smooth it over or deal with them" }
+    steps:
+      - title: "Find out where the {thing} is"
+        paths:
+          - { text: "ask around on the street", kind: check, skill: Streetwise, difficulty: difficult }
+          - { text: "pay an info broker", kind: pay, cost: 150 }
+          - { text: "trace its signal", kind: check, skill: Electronics/Security Tech, difficulty: professional }
+      - title: "Get the {thing} from {holder}"
+        paths:
+          - { text: "buy it back", kind: pay, cost: 300 }
+          - { text: "talk them into handing it over", kind: check, skill: Persuasion, difficulty: professional }
+          - { text: "lift it while nobody is looking", kind: check, skill: Stealth, difficulty: professional }
+          - { text: "take it by force", kind: fight, enemy: street-punk, count: 3 }
+
+  - id: gig.bodyguard
+    kind: protection
+    title: "Keep {vip} alive tonight"
+    summary: "{client} needs {vip} walked through a bad night at {place}."
+    goal: "Get {vip} home in one piece"
+    risk: 2
+    pay: 1000
+    pools: { vip: [a jumpy accountant, a singer with stalkers, a witness, a corp intern who saw too much] }
+    fallout: { title: "Somebody blames you for {vip}", summary: "{vip} didn't make it home. People are asking who was supposed to keep them safe.", goal: "Clear your name or disappear for a while" }
+    steps:
+      - title: "Spot the threat before it moves"
+        critical: false
+        paths:
+          - { text: "read the crowd", kind: check, skill: Human Perception, difficulty: difficult }
+          - { text: "sweep the place for trouble", kind: check, skill: Perception, difficulty: difficult }
+      - title: "Get through the ambush"
+        paths:
+          - { text: "stand your ground", kind: fight, enemy: gang-enforcer, count: 2 }
+          - { text: "get {vip} out the back fast", kind: check, skill: Athletics, difficulty: professional }
+          - { text: "scare them off", kind: check, skill: Intimidation, difficulty: professional }
+      - title: "Deliver {vip}"
+        paths:
+          - { text: "drive the long way round", kind: check, skill: Driving, difficulty: difficult }
+          - { text: "pay for a safe ride", kind: pay, cost: 200 }
+
+  - id: gig.collection
+    kind: collection
+    title: "Collect what {debtor} owes"
+    summary: "{debtor} owes {client} and has stopped picking up."
+    goal: "Bring back the money (or something worth it)"
+    risk: 1
+    pay: 500
+    pools: { debtor: [a gambler, a bar owner, a ripperdoc on the slide, a racer with debts] }
+    steps:
+      - title: "Track {debtor} down"
+        paths:
+          - { text: "ask around", kind: check, skill: Streetwise, difficulty: difficult }
+          - { text: "follow their friends", kind: check, skill: Tracking, difficulty: difficult }
+          - { text: "bribe a neighbour", kind: pay, cost: 100 }
+      - title: "Make {debtor} pay"
+        paths:
+          - { text: "lean on them", kind: check, skill: Intimidation, difficulty: difficult }
+          - { text: "work out a payment plan", kind: check, skill: Persuasion, difficulty: professional }
+          - { text: "deal with the muscle they hired", kind: fight, enemy: bouncer, count: 1 }
+
+  - id: gig.datasteal
+    kind: theft
+    title: "Pull the files from {corp}"
+    summary: "{client} wants files from a {corp} office. Quiet is better than loud."
+    goal: "Copy the files and get out"
+    risk: 2
+    pay: 1400
+    minRep: 2
+    days: 6
+    pools: { corp: [a logistics corp, a biotech startup, a security firm, a media house] }
+    fallout: { title: "{corp} security is looking for you", summary: "They have your face from the cameras.", goal: "Lose the heat" }
+    steps:
+      - title: "Get inside"
+        paths:
+          - { text: "pose as maintenance", kind: check, skill: Acting, difficulty: professional }
+          - { text: "slip in through the loading dock", kind: check, skill: Stealth, difficulty: professional }
+          - { text: "buy a cleaner's keycard", kind: pay, cost: 400 }
+      - title: "Crack the terminal"
+        paths:
+          - { text: "hack the terminal", kind: check, skill: Electronics/Security Tech, difficulty: professional }
+          - { text: "use a corp keycard", kind: item, item: Corp Keycard }
+          - { text: "break the encryption by hand", kind: check, skill: Cryptography, difficulty: heroic }
+      - title: "Walk out"
+        paths:
+          - { text: "walk out like you belong", kind: check, skill: Acting, difficulty: difficult }
+          - { text: "fight past the guards", kind: fight, enemy: corp-security, count: 2 }
+          - { text: "go out over the roof", kind: check, skill: Athletics, difficulty: professional }
+
+  - id: gig.delivery
+    kind: delivery
+    title: "Run a package to {place}"
+    summary: "{client} needs a sealed case at {place} by the deadline. Don't open it."
+    goal: "Deliver the case, unopened"
+    risk: 1
+    pay: 400
+    days: 2
+    fallout: { title: "The package never arrived", summary: "Whoever was waiting for it is now waiting for you.", goal: "Make it right" }
+    steps:
+      - title: "Get past the checkpoint"
+        paths:
+          - { text: "talk your way through", kind: check, skill: Persuasion, difficulty: difficult }
+          - { text: "pay the toll", kind: pay, cost: 100 }
+          - { text: "take the back alleys", kind: check, skill: Local Expert, difficulty: difficult }
+      - title: "Shake the tail"
+        paths:
+          - { text: "lose them in traffic", kind: check, skill: Driving, difficulty: difficult }
+          - { text: "duck into a crowd", kind: check, skill: Stealth, difficulty: difficult }
+          - { text: "turn around and deal with them", kind: fight, enemy: street-punk, count: 2 }
+
+  - id: gig.rescue
+    kind: rescue
+    title: "Get {hostage} out"
+    summary: "{captor} took {hostage}. {client} can't go to the cops."
+    goal: "Bring {hostage} back alive"
+    risk: 3
+    pay: 2500
+    minRep: 4
+    days: 4
+    pools: { hostage: [a kid sister, a mechanic, a netrunner, a fixer's partner], captor: [a gang boss, a cult, a debt crew] }
+    fallout: { title: "{captor} sends a message", summary: "The rescue failed and they want everyone to know it.", goal: "Survive the message" }
+    steps:
+      - title: "Find where they're held"
+        paths:
+          - { text: "work your contacts", kind: check, skill: Streetwise, difficulty: professional }
+          - { text: "trace their calls", kind: check, skill: Electronics/Security Tech, difficulty: professional }
+          - { text: "grab one of them and ask", kind: check, skill: Interrogation, difficulty: professional }
+      - title: "Get inside"
+        paths:
+          - { text: "sneak in", kind: check, skill: Stealth, difficulty: heroic }
+          - { text: "go in hard", kind: fight, enemy: gang-enforcer, count: 3 }
+          - { text: "pay someone inside to open a door", kind: pay, cost: 800 }
+      - title: "Get {hostage} out"
+        paths:
+          - { text: "carry them out the back", kind: check, skill: Athletics, difficulty: professional }
+          - { text: "face whoever's in charge", kind: fight, enemy: gang-boss, count: 1 }
+          - { text: "make a deal for them", kind: check, skill: Persuasion, difficulty: heroic }
+
+  - id: gig.sabotage
+    kind: sabotage
+    title: "Shut down {target}"
+    summary: "{client} wants {target} out of action for a week. No bodies if you can help it."
+    goal: "Take {target} offline"
+    risk: 2
+    pay: 1200
+    minRep: 2
+    pools: { target: [a rival's chop shop, a drone relay, a pirate broadcast, a fab line] }
+    steps:
+      - title: "Case the place"
+        critical: false
+        paths:
+          - { text: "watch it for a night", kind: check, skill: Perception, difficulty: difficult }
+          - { text: "pay for the floor plans", kind: pay, cost: 250 }
+      - title: "Wreck {target}"
+        paths:
+          - { text: "fry the systems", kind: check, skill: Electronics/Security Tech, difficulty: professional }
+          - { text: "plant a charge", kind: check, skill: Demolitions, difficulty: professional }
+          - { text: "smash it the old way", kind: fight, enemy: smuggler, count: 2 }
+          - { text: "throw a frag grenade in", kind: item, item: Frag Grenade }
+
+  - id: gig.cyberpsycho
+    kind: hunt
+    title: "Stop the cyberpsycho at {place}"
+    summary: "Someone's chrome has eaten them alive near {place}. {client} pays if it ends tonight."
+    goal: "End it, one way or another"
+    risk: 3
+    pay: 3000
+    minRep: 5
+    days: 2
+    fallout: { title: "The psycho is still out there", summary: "More bodies near {place}.", goal: "Finish it" }
+    steps:
+      - title: "Find them"
+        paths:
+          - { text: "follow the screams and the police scanner", kind: check, skill: Tracking, difficulty: difficult }
+          - { text: "ask the scared locals", kind: check, skill: Conversation, difficulty: difficult }
+      - title: "Bring them down"
+        paths:
+          - { text: "fight", kind: fight, enemy: cyberpsycho, count: 1 }
+          - { text: "talk them back from the edge", kind: check, skill: Human Perception, difficulty: incredible }
+          - { text: "hit them with an EMP", kind: item, item: EMP Grenade }
+
+  - id: gig.escort-nomads
+    kind: escort
+    title: "Ride shotgun for {convoy}"
+    summary: "{convoy} is moving cargo through raider country and wants a gun."
+    goal: "See the convoy through"
+    risk: 2
+    pay: 1100
+    minRep: 1
+    pools: { convoy: [a nomad family's convoy, a med-supply truck, a smuggler caravan] }
+    steps:
+      - title: "Spot the raiders first"
+        critical: false
+        paths:
+          - { text: "scout ahead", kind: check, skill: Perception, difficulty: difficult }
+          - { text: "listen to the road chatter", kind: check, skill: Electronics/Security Tech, difficulty: difficult }
+      - title: "Get through the raid"
+        paths:
+          - { text: "hold them off", kind: fight, enemy: nomad-raider, count: 3 }
+          - { text: "floor it through", kind: check, skill: Driving, difficulty: professional }
+          - { text: "pay the road tax", kind: pay, cost: 500 }
+
+  - id: gig.blackmail
+    kind: dirt
+    title: "Dig up dirt on {mark}"
+    summary: "{client} needs leverage on {mark}. Proof, not rumours."
+    goal: "Bring back proof"
+    risk: 1
+    pay: 700
+    pools: { mark: [a councilman, a club owner, a corp VP, a police captain] }
+    fallout: { title: "{mark} found out who was digging", summary: "And they have friends.", goal: "Make it go away" }
+    steps:
+      - title: "Find the dirt"
+        paths:
+          - { text: "tail {mark} for a few nights", kind: check, skill: Stealth, difficulty: difficult }
+          - { text: "pay someone close to them", kind: pay, cost: 300 }
+          - { text: "go through their records", kind: check, skill: Library Search, difficulty: professional }
+      - title: "Get proof"
+        paths:
+          - { text: "get it on camera", kind: check, skill: Photography/Film, difficulty: difficult }
+          - { text: "copy their files", kind: check, skill: Electronics/Security Tech, difficulty: professional }
+          - { text: "lift their phone", kind: check, skill: Pick Pocket, difficulty: professional }

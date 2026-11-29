@@ -85,6 +85,8 @@ export interface Thread {
   deadline?: string
   /** the step planner gave up on it (it stays a narrative thread) */
   planFailed?: boolean
+  /** a fixer's job (from the gig board) */
+  gig?: { client: string, risk: number, templateId: string }
   /** a fight started by one of its paths, resolved when the fight ends */
   pendingFight?: { stepId: string, pathId: string }
 }
@@ -121,6 +123,21 @@ export interface Location {
 /** who sells what: general store, gun shop, black market (anything, at a markup), ripperdoc (chrome + medical), or both general and ripperdoc */
 export type VendorType = 'general' | 'gunshop' | 'blackmarket' | 'ripperdoc' | 'both'
 export const VENDOR_TYPES: VendorType[] = ['general', 'gunshop', 'blackmarket', 'ripperdoc', 'both']
+
+export interface GigOffer {
+  id: string
+  templateId: string
+  title: string
+  summary: string
+  goal: string
+  client: string
+  risk: number
+  pay: number
+  /** days to do it once taken */
+  days: number
+  vars: Record<string, string>
+  expires: string
+}
 
 export interface World {
   premise: string
@@ -215,6 +232,8 @@ export interface PlayerCharacter {
   ip?: number
   humanity?: number
   cyberware?: { id: string, itemId?: string, name: string }[]
+  /** street reputation 0-10: unlocks riskier, better-paid gigs */
+  rep?: number
   /** drugs in the system: bonus to some skills during one scene ("*" = every check) */
   buffs?: { name: string, skills: string[], value: number, scene: number, crash: number }[]
   /** weapons taken when captured, returned by the "get your gear back" step */
@@ -291,6 +310,9 @@ export interface GameState {
   locations: Location[]
   /** where the player character currently is */
   locationId?: string
+  /** jobs on offer from the fixers, and the date they were posted */
+  gigOffers?: GigOffer[]
+  gigBoardDate?: string
   /** an active (or just finished) stealth infiltration */
   stealth?: import('./stealth').Infiltration | null
 }
@@ -373,6 +395,10 @@ export type GameEvent =
   | { type: 'LocationNoted', id: string, name: string, note: string }
   | { type: 'SafehouseSet', id: string, name: string, safe: boolean }
   | { type: 'VendorSet', id: string, name: string, vendor: VendorType | null }
+  | { type: 'GigsPosted', offers: { id: string, title: string, pay: number, risk: number }[] }
+  | { type: 'GigAccepted', id: string, title: string, pay: number, deadline: string }
+  | { type: 'GigStiffed', id: string, title: string, client: string, owed: number }
+  | { type: 'RepChanged', from: number, to: number, reason: string }
   | { type: 'DrugTaken', name: string, skills: string[], value: number, habit: boolean }
   | { type: 'DrugCrash', name: string, penalty: number }
   | { type: 'CyberRemoved', name: string, refund: number }

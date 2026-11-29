@@ -12,6 +12,7 @@ import { sceneChangedForBuffs, buy, chargeRent, changeMoney, clinicCost, Economy
 import { addDays } from './healing'
 import { HealError, patchUp, pcCheck, rest, stabilize, treatInjury, type HealCtx } from './healing'
 import { createWorld, enterLocation, findLocation, WorldInputSchema } from './world'
+import { acceptGig, changeRep, GigError, postBoard, settleGig } from './gigs'
 import { applyPlan, arrivedAt, attemptPath, checkDeadlines, improvise, markStepDone, resolvePendingFights, ThreadError, ThreadPlanSchema, type ThreadDeps } from './threads'
 import { buildMap, distance, MapInputSchema, stepTo, stepToward, type SceneMap } from './grid'
 import { buildLayout, LayoutSpecSchema, mapFromLayout } from './mapbuild'
@@ -136,6 +137,10 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('thread.attempt'), id: z.string(), stepId: z.string().optional(), pathId: z.string() }),
   z.object({ type: z.literal('thread.improvise'), id: z.string(), stepId: z.string().optional(), text: z.string().min(1).max(200), skill: z.string().min(1).max(40), difficulty: z.enum(Object.keys(DIFFICULTY_DV) as [Difficulty, ...Difficulty[]]) }),
   z.object({ type: z.literal('thread.planFailed'), id: z.string() }),
+  z.object({ type: z.literal('gig.board') }),
+  z.object({ type: z.literal('gig.accept'), id: z.string() }),
+  z.object({ type: z.literal('gig.decline'), id: z.string() }),
+  z.object({ type: z.literal('rep.change'), delta: z.number().int().min(-3).max(3), reason: z.string().min(1).max(200) }),
   z.object({ type: z.literal('thread.stepDone'), id: z.string(), note: z.string().max(300).default('') }),
   z.object({ type: z.literal('thread.update'), id: z.string(), status: z.enum(['open', 'resolved', 'abandoned']).optional(), progressDelta: z.number().int().min(-10).max(10).default(0), note: z.string().max(1000).optional(), known: z.boolean().optional() }),
   z.object({ type: z.literal('world.create'), world: WorldInputSchema }),
@@ -197,10 +202,11 @@ export function dispatch(prev: GameState, action: Action, content: ContentRegist
     // world rules that run after anything: fights started by thread paths, deadlines
     resolvePendingFights(ctx, threadDeps(ctx))
     checkDeadlines(ctx, threadDeps(ctx))
+    if (s.gigOffers?.length) s.gigOffers = s.gigOffers.filter(o => o.expires >= s.date)
   }
   catch (e) {
     if (e instanceof ActionError) throw e
-    if (e instanceof CombatError || e instanceof HealError || e instanceof EconomyError || e instanceof CyberError || e instanceof ThreadError) throw new ActionError(e.message)
+    if (e instanceof CombatError || e instanceof HealError || e instanceof EconomyError || e instanceof CyberError || e instanceof ThreadError || e instanceof GigError) throw new ActionError(e.message)
     // content errors (unknown table etc.) are the caller's problem, not a crash
     throw new ActionError((e as Error).message)
   }
@@ -423,6 +429,12 @@ function threadDeps(ctx: Ctx): ThreadDeps {
     },
     newThread: (title, summary, goal) => addThread(ctx, title, summary, goal),
     awardIp: (amount, reason) => awardIp(ctx.s, ctx.events, amount, reason),
+    settleGig: (t) => {
+      const r = settleGig(ctx.s, t, ctx.rng, ctx.events)
+      if (r.stiffed) addThread(ctx, `Collect from ${t.gig?.client ?? 'the client'}`, `They paid half for "${t.title}" and stopped answering.`, `Get the other ${(t.pay ?? 0) - r.paid}eb, or make an example`, { pay: (t.pay ?? 0) - r.paid })
+      return r.paid
+    },
+    gigFailed: t => changeRep(ctx.s, ctx.events, -1, `failed: ${t.title}`),
   }
 }
 
@@ -737,6 +749,10 @@ const handlers: Handlers = {
   },
   'thread.attempt': (ctx, a) => attemptPath(ctx, threadDeps(ctx), a.id, a.stepId, a.pathId),
   'thread.improvise': (ctx, a) => improvise(ctx, threadDeps(ctx), a.id, a.stepId, a.text, a.skill, a.difficulty),
+  'gig.board': ctx => postBoard(ctx.s, ctx.content, ctx.rng, ctx.events, p => newId(ctx, p)),
+  'gig.accept': (ctx, a) => { acceptGig(ctx.s, ctx.content, a.id, ctx.events, p => newId(ctx, p)) },
+  'gig.decline': (ctx, a) => { ctx.s.gigOffers = (ctx.s.gigOffers ?? []).filter(o => o.id !== a.id) },
+  'rep.change': (ctx, a) => changeRep(ctx.s, ctx.events, a.delta, a.reason),
   'thread.planFailed': (ctx, a) => { findThread(ctx, a.id).planFailed = true },
   'thread.stepDone': (ctx, a) => markStepDone(ctx, threadDeps(ctx), a.id, a.note),
 

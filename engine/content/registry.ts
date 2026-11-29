@@ -1,7 +1,7 @@
 import { ZodError } from 'zod'
 import {
-  ContentFileSchema, ItemSchema, NpcTemplateSchema, OracleSchema, PackSchema, TableSchema,
-  type Item, type NpcTemplate, type Oracle, type Pack, type Table,
+  ContentFileSchema, GigTemplateSchema, ItemSchema, NpcTemplateSchema, OracleSchema, PackSchema, TableSchema,
+  type GigTemplate, type Item, type NpcTemplate, type Oracle, type Pack, type Table,
 } from './schema'
 
 export interface Sourced<T> { item: T, pack: string }
@@ -13,6 +13,7 @@ export class ContentRegistry {
   oracles = new Map<string, Sourced<Oracle>>()
   npcs = new Map<string, Sourced<NpcTemplate>>()
   items = new Map<string, Sourced<Item>>()
+  gigs = new Map<string, Sourced<GigTemplate>>()
   errors: string[] = []
 
   addPack(raw: unknown, where: string): Pack | null {
@@ -40,12 +41,14 @@ export class ContentRegistry {
     put(this.oracles, OracleSchema, file.data.oracles, 'oracles')
     put(this.npcs, NpcTemplateSchema, file.data.npcs, 'npcs')
     put(this.items, ItemSchema, file.data.items, 'items')
+    put(this.gigs, GigTemplateSchema, file.data.gigs, 'gigs')
   }
 
   table(id: string) { return this.tables.get(id)?.item }
   oracle(id: string) { return this.oracles.get(id)?.item }
   npc(id: string) { return this.npcs.get(id)?.item }
   item(id: string) { return this.items.get(id)?.item }
+  gig(id: string) { return this.gigs.get(id)?.item }
 
   /** Validate cross references ({{table:x}}, {{spawn:y}}) once everything is loaded. */
   checkRefs() {

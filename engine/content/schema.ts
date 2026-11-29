@@ -168,7 +168,33 @@ export const ItemSchema = z.object({
 })
 export type Item = z.infer<typeof ItemSchema>
 
+/** A gig template: a fixer's job with placeholders ({client}, {target}, {thing}, {place}) and steps with several ways through. */
+const GigPath = z.object({
+  text: z.string(), kind: z.enum(['check', 'pay', 'item', 'fight']),
+  skill: z.string().optional(), difficulty: z.enum(['everyday', 'difficult', 'professional', 'heroic', 'incredible', 'legendary']).optional(),
+  cost: z.number().int().optional(), item: z.string().optional(), enemy: z.string().optional(), count: z.number().int().optional(),
+})
+export const GigTemplateSchema = z.object({
+  id: Id,
+  kind: z.string(),
+  title: z.string(),
+  summary: z.string(),
+  goal: z.string(),
+  /** 1 = easy street work, 2 = real risk, 3 = serious danger */
+  risk: z.number().int().min(1).max(3),
+  /** base pay in eddies before reputation */
+  pay: z.number().int().min(50),
+  /** minimum street reputation to be offered it */
+  minRep: z.number().int().min(0).max(10).default(0),
+  days: z.number().int().min(1).max(30).default(5),
+  pools: z.record(z.string(), z.array(z.string()).min(1)).default({}),
+  steps: z.array(z.object({ title: z.string(), critical: z.boolean().default(true), paths: z.array(GigPath).min(1).max(4) })).min(1).max(5),
+  fallout: z.object({ title: z.string(), summary: z.string().default(''), goal: z.string().default('') }).optional(),
+})
+export type GigTemplate = z.infer<typeof GigTemplateSchema>
+
 export const ContentFileSchema = z.object({
+  gigs: z.array(z.unknown()).optional(),
   items: z.array(z.unknown()).optional(),
   tables: z.array(z.unknown()).optional(),
   oracles: z.array(z.unknown()).optional(),

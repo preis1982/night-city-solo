@@ -81,6 +81,10 @@ export function describeEvent(e: GameEvent, s?: GameState): string {
     case 'LocationEntered': return `${e.firstVisit ? 'Arrived for the first time at' : 'Back at'} ${e.name}`
     case 'LocationAdded': return `New place: ${e.name}`
     case 'VendorSet': return e.vendor ? `${e.name}: ${({ ripperdoc: 'a ripperdoc works here', both: 'gear and a ripperdoc here', gunshop: 'a gun shop', blackmarket: 'a black market (anything, at a price)', general: 'you can buy gear here' } as const)[e.vendor]}.` : `${e.name}: nobody sells anything here.`
+    case 'GigsPosted': return `New work on the board: ${e.offers.map(o => `"${o.title}" (${o.pay}eb, ${'⚠'.repeat(o.risk)})`).join('; ')}`
+    case 'GigAccepted': return `Took the job "${e.title}": ${e.pay}eb on delivery, due ${e.deadline}.`
+    case 'GigStiffed': return `${e.client} pays half for "${e.title}" and goes quiet. Still owed: ${e.owed}eb.`
+    case 'RepChanged': return `Street rep ${e.from} → ${e.to} (${e.reason}).`
     case 'DrugTaken': return `${e.name}: +${e.value} to ${e.skills.join(', ')} for this scene${e.habit ? ' (the habit bites: −1 Humanity)' : ''}.`
     case 'DrugCrash': return `${e.name} wears off: −${e.penalty} to everything this scene.`
     case 'CyberRemoved': return `${e.name} taken out${e.refund ? ` (net ${e.refund}eb)` : ''}.`

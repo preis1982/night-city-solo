@@ -149,6 +149,7 @@ function planSchema(c: ReturnType<typeof gmChoices>) {
   }
   const loud = { type: 'object', properties: { kind: kind('go_loud'), reason: str() }, required: ['kind', 'reason'] }
   const abort = { type: 'object', properties: { kind: kind('abort_infiltration'), reason: str() }, required: ['kind', 'reason'] }
+  const work = { type: 'object', properties: { kind: kind('look_for_work'), reason: str() }, required: ['kind', 'reason'] }
   const infiltrate = { type: 'object', properties: { kind: kind('infiltrate'), objective: str(), reason: str() }, required: ['kind', 'objective', 'reason'] }
   const threadPath = { type: 'object', properties: { kind: kind('thread_path'), path: str({ enum: c.stepPaths.length ? c.stepPaths : ['none'] }), reason: str() }, required: ['kind', 'path', 'reason'] }
   const planB = {
@@ -173,7 +174,7 @@ function planSchema(c: ReturnType<typeof gmChoices>) {
   }
   const kinds: object[] = c.inCombat
     ? [attack, move, cover, check, heal, ...(c.bag.length ? [useK] : []), ...(c.asksQuestion ? [oracle] : [])]
-    : [check, oracle, table, spawn, start, heal, restK, buyK, infiltrate, ...(c.bag.length ? [useK] : []), ...(c.places.length ? [travel] : []), ...(c.stepPaths.length ? [threadPath] : []), ...(c.planBSteps.length ? [planB] : [])]
+    : [check, oracle, table, spawn, start, heal, restK, buyK, infiltrate, ...(c.bag.length ? [useK] : []), ...(c.places.length ? [travel] : []), ...(c.stepPaths.length ? [threadPath] : []), work, ...(c.planBSteps.length ? [planB] : [])]
   if (!c.inCombat && c.foes.length) kinds.push(attack)
   return {
     type: 'object',
@@ -185,7 +186,7 @@ function planSchema(c: ReturnType<typeof gmChoices>) {
 const PlanItem = z.object({
   path: z.string().optional(),
   step: z.string().optional(),
-  kind: z.enum(['thread_path', 'plan_b', 'check', 'oracle', 'table', 'spawn', 'attack', 'move', 'cover', 'start_combat', 'heal', 'rest', 'travel', 'buy', 'use_item', 'approach', 'go_loud', 'abort_infiltration', 'infiltrate', 'step', 'wait', 'distract', 'takedown', 'trick', 'complete']),
+  kind: z.enum(['look_for_work', 'thread_path', 'plan_b', 'check', 'oracle', 'table', 'spawn', 'attack', 'move', 'cover', 'start_combat', 'heal', 'rest', 'travel', 'buy', 'use_item', 'approach', 'go_loud', 'abort_infiltration', 'infiltrate', 'step', 'wait', 'distract', 'takedown', 'trick', 'complete']),
   lethal: z.boolean().optional(),
   trick: z.enum(['hack', 'bluff', 'bribe']).optional(),
   approach: z.string().optional(),
@@ -285,6 +286,7 @@ Use at most ${MAX_ROLLS} rolls, and often zero. Kinds:
 - "use_item": the character uses a consumable from their bag (med kit, stim).
 - "travel": the character goes to one of the known places (use its id from the WORLD notes). Use it whenever they head somewhere listed; it can be combined with an oracle about what they find there.
 - "infiltrate": the character wants to SNEAK IN somewhere guarded to do something (steal, plant, reach someone) without a fight. Give the objective. The engine then plans the stages.
+- "look_for_work": the character asks fixers or contacts for a job / checks the gig board.
 - "thread_path": the player does one of the listed WAYS for a thread's current step (see THREAD STEPS). Give its id. The engine rolls/charges/starts the fight itself; do not add a separate check for it.
 - "plan_b": the player tries their OWN approach to a thread's current step (not one of the listed ways). Give the step id, the skill that fits and a difficulty. Allowed once per step: if it fails and no ways are left, the thread may hit a dead end.
 - "rest": downtime — sleep it off, lie low, visit a ripperdoc, spend days recovering. "days" = how long; "repair_armor" true if they get armor fixed or replaced. If the story already mentions guards/gangers who are NOT listed under PRESENT NPCS and they now matter, spawn them with the closest template.
@@ -365,6 +367,7 @@ export async function planTurn(state: GameState, content: ContentRegistry, recen
     const r = item.data
     let candidate: unknown
     switch (r.kind) {
+      case 'look_for_work': candidate = { type: 'gig.board' }; break
       case 'thread_path': {
         const [tid, sid, pid] = (r.path ?? '').split('/')
         if (!tid || !pid) { dropped.push('thread_path without a path'); continue }

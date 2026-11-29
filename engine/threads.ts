@@ -56,6 +56,10 @@ export interface ThreadCtx {
 
 /** What the engine lends the thread rules: dice, money, items, fights. */
 export interface ThreadDeps {
+  /** a gig was completed: reputation, maybe the client stiffs you; returns what is actually paid */
+  settleGig?: (t: Thread) => number
+  /** a gig dead-ended: reputation suffers */
+  gigFailed?: (t: Thread) => void
   check: (skill: string, difficulty: Difficulty, reason: string) => boolean
   pay: (amount: number, reason: string) => void
   takeItem: (name: string) => boolean
@@ -238,8 +242,9 @@ function pathFailed(ctx: ThreadCtx, deps: ThreadDeps, t: Thread, st: ThreadStep,
   deadEnd(ctx, deps, t, `every way through "${st.title}" failed`)
 }
 
-export function deadEnd(ctx: ThreadCtx, deps: Pick<ThreadDeps, 'newThread'>, t: Thread, why: string) {
+export function deadEnd(ctx: ThreadCtx, deps: Pick<ThreadDeps, 'newThread' | 'gigFailed'>, t: Thread, why: string) {
   t.status = 'failed'
+  if (t.gig) deps.gigFailed?.(t)
   t.deadEnd = why
   let falloutId: string | undefined
   if (t.fallout) falloutId = deps.newThread(t.fallout.title, t.fallout.summary, t.fallout.goal)
@@ -249,7 +254,8 @@ export function deadEnd(ctx: ThreadCtx, deps: Pick<ThreadDeps, 'newThread'>, t: 
 function completeThread(ctx: ThreadCtx, deps: ThreadDeps, t: Thread) {
   t.status = 'resolved'
   ctx.events.push({ type: 'ThreadUpdated', id: t.id, status: 'resolved', progress: t.progress, note: 'all steps done' })
-  if (t.pay) deps.payReward(t.pay, `${t.title}: paid on completion`)
+  const pay = t.gig && deps.settleGig ? deps.settleGig(t) : (t.pay ?? 0)
+  if (pay) deps.payReward(pay, `${t.title}: paid on completion`)
   deps.awardIp(t.kind === 'main' ? 30 : 10, `resolved: ${t.title}`)
 }
 
@@ -280,7 +286,7 @@ export function arrivedAt(ctx: ThreadCtx, deps: ThreadDeps, locationId: string) 
 }
 
 /** Deadlines: once the date passes, the job is gone. */
-export function checkDeadlines(ctx: ThreadCtx, deps: Pick<ThreadDeps, 'newThread'>) {
+export function checkDeadlines(ctx: ThreadCtx, deps: Pick<ThreadDeps, 'newThread' | 'gigFailed'>) {
   for (const t of ctx.s.threads) {
     if (t.status === 'open' && t.deadline && ctx.s.date > t.deadline) deadEnd(ctx, deps, t, `ran out of time (due ${t.deadline})`)
   }

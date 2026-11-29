@@ -574,6 +574,7 @@ onMounted(async () => {
       <section class="stack col-right">
         <StealthPanel v-if="state.stealth && (state.stealth.status === 'active' || !state.combat)" :state="state" :busy="busy || thinking" @turn="menuTurn" />
         <CombatPanel v-if="state.combat" :state="state" :busy="busy || thinking" :focused="focusedNpc" @act="act($event, autoNarrate)" />
+        <GigPanel v-if="!state.combat && state.stealth?.status !== 'active'" :state="state" :busy="busy || thinking" @act="act($event, false)" @turn="menuTurn" />
         <ThreadsPanel :state="state" :busy="busy || thinking" :planning="planningThread" @turn="menuTurn" @act="act($event, false)" @plan="planSteps" />
         <CollapsiblePanel id="npcs" title="People">
           <template #summary><span class="dim small sumtext">{{ state.npcs.filter(x => x.status !== 'dead').length }}</span></template>

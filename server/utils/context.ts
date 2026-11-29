@@ -103,7 +103,8 @@ export function pcSection(s: GameState, detail: 'short' | 'sheet'): string {
   const hum = pc.humanity ?? pc.stats.EMP * 10
   const humText = hum < 1 ? ', CYBERPSYCHO (lost to the chrome)' : hum < 20 ? ', humanity on the edge (rage flashes, people feel like objects)' : hum < 40 ? ', humanity slipping (cold, detached)' : ''
   const chrome = (pc.cyberware ?? []).length ? `, chrome: ${pc.cyberware!.map(c => c.name).join(', ')}` : ''
-  const head = `PLAYER CHARACTER: ${pc.name} (${pc.role} rank ${pc.roleRank ?? 4}), ${pc.hp}/${pc.maxHp} HP${wound}, armor ${pc.armor.head}/${pc.armor.body}, ${pc.eddies ?? 0} eddies${(pc.eddies ?? 0) < 0 ? ' (IN DEBT)' : ''}${humText}${chrome}`
+  const head = `PLAYER CHARACTER: ${pc.name} (${pc.role} rank ${pc.roleRank ?? 4}), ${pc.hp}/${pc.maxHp} HP${wound}, armor ${pc.armor.head}/${pc.armor.body}, ${pc.eddies ?? 0} eddies${(pc.eddies ?? 0) < 0 ? ' (IN DEBT)' : ''}, street rep ${pc.rep ?? 0}/10${humText}${chrome}${pc.buffs?.length ? `, on drugs: ${pc.buffs.map(b => b.name).join(', ')}` : ''}${pc.confiscated?.length ? `, weapons confiscated` : ''}${s.gigOffers?.length ? `
+GIGS ON OFFER: ${s.gigOffers.map(o => `"${o.title}" from ${o.client}, ${o.pay}eb`).join('; ')}` : ''}`
   if (detail === 'short') return head
   const stats = Object.entries(pc.stats).map(([k, v]) => `${k} ${v}`).join(', ')
   const skills = pc.skills.map(x => `${x.name} ${x.level}`).join(', ')
