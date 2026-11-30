@@ -15,12 +15,13 @@ export interface ChatOptions {
 }
 
 export async function ollamaChat(messages: ChatMessage[], opts: ChatOptions = {}) {
-  const { ollamaUrl, ollamaModel, ollamaNumCtx } = useRuntimeConfig()
+  const { ollamaUrl, ollamaModel, ollamaNumCtx, ollamaKeepAlive } = useRuntimeConfig()
   const res = await $fetch<{ message: { content: string }, eval_count?: number, prompt_eval_count?: number, total_duration?: number }>(
     `${ollamaUrl}/api/chat`,
     {
       method: 'POST',
-      timeout: 180_000,
+      // generous: a cold model on a busy disk can take minutes to load, and giving up aborts the load
+      timeout: 600_000,
       body: {
         model: ollamaModel,
         messages,
@@ -29,7 +30,7 @@ export async function ollamaChat(messages: ChatMessage[], opts: ChatOptions = {}
         format: opts.format,
         // Always set num_ctx explicitly: Ollama's default is small and truncates silently.
         options: { num_ctx: Number(ollamaNumCtx), temperature: opts.temperature ?? 0.8, ...(opts.maxTokens ? { num_predict: opts.maxTokens } : {}) },
-        keep_alive: '30m',
+        keep_alive: keepAlive(ollamaKeepAlive),
       },
     },
   )
@@ -58,13 +59,39 @@ export function cleanNarration(text: string) {
     .trim()
 }
 
+/** Ollama takes a number (seconds, -1 = forever) or a duration string ("30m"). */
+const keepAlive = (v: unknown) => (/^-?\d+$/.test(String(v)) ? Number(v) : String(v || '30m'))
+
 export async function ollamaHealth() {
   const { ollamaUrl, ollamaModel } = useRuntimeConfig()
   try {
     const tags = await $fetch<{ models: { name: string }[] }>(`${ollamaUrl}/api/tags`, { timeout: 5000 })
-    return { ok: tags.models.some(m => m.name === ollamaModel), url: ollamaUrl, model: ollamaModel, available: tags.models.map(m => m.name) }
+    // installed is not enough: is it actually loaded in memory, ready to answer?
+    const ps = await $fetch<{ models: { name: string }[] }>(`${ollamaUrl}/api/ps`, { timeout: 5000 }).catch(() => ({ models: [] }))
+    return { ok: tags.models.some(m => m.name === ollamaModel), loaded: ps.models.some(m => m.name === ollamaModel), warming: warming, url: ollamaUrl, model: ollamaModel, available: tags.models.map(m => m.name) }
   }
   catch (e) {
     return { ok: false, url: ollamaUrl, model: ollamaModel, error: (e as Error).message }
   }
+}
+
+let warming = false
+/**
+ * Make sure the model is loaded (an empty generate request loads it without producing anything).
+ * Runs in the background at startup and every few minutes; never throws.
+ */
+export async function warmModel() {
+  if (warming) return
+  const { ollamaUrl, ollamaModel, ollamaKeepAlive } = useRuntimeConfig()
+  try {
+    const ps = await $fetch<{ models: { name: string }[] }>(`${ollamaUrl}/api/ps`, { timeout: 5000 })
+    if (ps.models.some(m => m.name === ollamaModel)) return
+    warming = true
+    const t0 = Date.now()
+    console.info(`[ollama] ${ollamaModel} is not loaded: loading it now`)
+    await $fetch(`${ollamaUrl}/api/generate`, { method: 'POST', timeout: 900_000, body: { model: ollamaModel, prompt: '', keep_alive: keepAlive(ollamaKeepAlive), options: { num_ctx: Number(useRuntimeConfig().ollamaNumCtx) } } })
+    console.info(`[ollama] ${ollamaModel} loaded in ${Math.round((Date.now() - t0) / 1000)}s`)
+  }
+  catch (e) { console.warn(`[ollama] warm-up failed: ${(e as Error).message}`) }
+  finally { warming = false }
 }

@@ -6,7 +6,7 @@ import { shopAccess } from '~~/engine/economy'
 
 interface LogEntry { turn: number, sceneNo: number | null, action: { type: string }, events: GameEvent[], narration: string[] }
 
-const health = ref<{ ollama: { ok: boolean, model: string, url: string, error?: string } } | null>(null)
+const health = ref<{ ollama: { ok: boolean, loaded?: boolean, warming?: boolean, model: string, url: string, error?: string } } | null>(null)
 const campaigns = ref<{ id: string, name: string }[]>([])
 const currentId = ref<string | null>(null)
 const state = ref<GameState | null>(null)
@@ -451,6 +451,8 @@ function scrollDown() {
 
 onMounted(async () => {
   health.value = await $fetch('/api/health').catch(() => null) as any
+  // the model may still be loading (amber): keep the status dot current
+  setInterval(async () => { health.value = (await $fetch('/api/health').catch(() => null) as any) ?? health.value }, 30_000)
   await loadContent()
   await loadCampaigns()
   const last = localStorage.getItem('campaign')
@@ -483,8 +485,8 @@ onMounted(async () => {
       <div v-if="heatList.length" class="heat" :title="'Heat: who is looking for you. Lie low (rest) to cool it; a safehouse cools it faster.'">
         <span v-for="h in heatList" :key="h.who" :class="{ hot: h.value >= 7 }">🔥 {{ h.name }} {{ h.value }}</span>
       </div>
-      <div class="status" :class="health?.ollama.ok ? 'ok' : 'bad'" :title="health?.ollama.error ?? health?.ollama.url">
-        ● {{ health?.ollama.model ?? 'ollama' }}
+      <div class="status" :class="!health?.ollama.ok ? 'bad' : health?.ollama.loaded === false ? 'cold' : 'ok'" :title="health?.ollama.error ?? (health?.ollama.loaded === false ? 'the model is not loaded yet: the first GM call may take a few minutes while it loads' : health?.ollama.url)">
+        ● {{ health?.ollama.model ?? 'ollama' }}<span v-if="health?.ollama.ok && health?.ollama.loaded === false" class="small"> (warming up)</span>
       </div>
       </div>
       <AppNav class="hdrnav" />
@@ -846,6 +848,7 @@ onMounted(async () => {
 .livestatus .now { color: var(--info); }
 .livestatus .secs, .livepill .secs { color: var(--faint); margin-left: 8px; font-size: 11px; }
 .livepill { padding: 6px 12px; font-size: 12px; color: var(--info); background: var(--panel); border-top: 1px solid var(--line); cursor: pointer; }
+.status.cold { color: var(--warn); }
 .clocktime { font-size: 12px; color: var(--dim); white-space: nowrap; }
 .heat { display: flex; gap: 8px; font-size: 12px; color: var(--warn); white-space: nowrap; }
 .heat .hot { color: var(--danger); font-weight: 700; }

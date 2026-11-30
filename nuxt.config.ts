@@ -10,6 +10,8 @@ export default defineNuxtConfig({
     ollamaUrl: 'http://192.168.1.160:11434',
     ollamaModel: 'qwen3.5:9b',
     ollamaNumCtx: 16384,
+    /** how long Ollama keeps the model in memory after a call; -1 = never unload (loading from a slow disk can take minutes) */
+    ollamaKeepAlive: '-1',
     dbPath: './data/game.db',
     migrationsDir: './server/db/migrations',
     contentDir: './content',
